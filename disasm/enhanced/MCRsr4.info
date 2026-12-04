@@ -1,0 +1,29 @@
+GLOBAL {
+    INPUTNAME   "raw/36_MCRsr4";
+    OUTPUTNAME  "MCRsr4_clean.s";
+    STARTADDR   $8000;
+    CPU         "6502";
+    COMMENTS    2;
+};
+
+# CORRECTED: an earlier pass here seeded a batch of addresses as CODE
+# based on an unfiltered byte-pattern scan for JSR/JMP opcodes anywhere
+# in MCRider - that scan had no way to tell a real 3-byte instruction
+# from the same 3 byte values occurring incidentally inside data, and
+# every single one of those "hits" turned out to be a false positive
+# (confirmed: re-running the scan requiring the real, specific ROMSEL=4
+# bank-switch sequence - LDA #$04:STA $F4:STA $FE30 - immediately
+# before the call found exactly 3 genuine call sites, and all 3 target
+# address $19CC, which is inside MCRider's OWN code (base $0E00, see
+# MCRsr6.info's base-address note), not this bank's content at all).
+#
+# CONCLUSION: this bank is read purely as DATA by MCRider via direct
+# indexed addressing ($8000,Y / $8002,Y / $8004,Y / $8006,Y etc - see
+# MCRsr6.info's notes on L1511/L1564) - MCRider never jumps or calls
+# into any address inside this bank's own $8000-$BF68 range. There is
+# no hidden executable code here to disassemble as code; the right
+# characterization is DATA throughout (confirmed graphics/sprite
+# descriptor tables feeding the attract-mode visuals - not examined
+# byte-for-byte beyond that, since there's no further code structure
+# to recover and it isn't relevant to the music engine).
+RANGE { START $8000; END $BF67; TYPE BYTETABLE; NAME "mcrsr4_data"; COMMENT "graphics/sprite data for attract-mode visuals - read via direct indexed access from MCRider, never executed"; };

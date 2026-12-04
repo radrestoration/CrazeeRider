@@ -1,0 +1,14 @@
+GLOBAL {
+    INPUTNAME   "raw/79_NEWPANL";
+    OUTPUTNAME  "NEWPANL_clean.s";
+    STARTADDR   $7880;
+    CPU         "6502";
+    COMMENTS    2;
+};
+
+# Loaded at a fixed address ($7880, confirmed via Master.mak's PUTFILE)
+# and never referenced by any JSR/JMP anywhere on the disk - pure
+# bitmap/graphics data (a UI panel image - "NEW PANEL" per the
+# filename, presumably a replacement status-bar/score-panel graphic
+# for the enhanced build), not code.
+RANGE { START $7880; END $7FFF; TYPE BYTETABLE; NAME "newpanl_bitmap"; COMMENT "UI panel bitmap, not code"; };

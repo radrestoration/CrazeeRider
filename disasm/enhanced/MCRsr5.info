@@ -1,0 +1,18 @@
+GLOBAL {
+    INPUTNAME   "raw/36_MCRsr5";
+    OUTPUTNAME  "MCRsr5_clean.s";
+    STARTADDR   $8000;
+    CPU         "6502";
+    COMMENTS    2;
+};
+
+# CONFIRMED: searched every extracted file on the enhanced disk for the
+# real ROMSEL=5 bank-switch sequence (LDA #$05:STA $F4:STA $FE30) that
+# would be needed to page this bank in at all - found ZERO occurrences
+# anywhere (MCRider, MCRMod, every other bank). This bank is never
+# paged in via the mechanism used for banks 4/6/7, by anything on this
+# disk that's been examined. Either it's unused/vestigial in this
+# build, or something pages it in some other way not yet found (no
+# computed/indirect ROMSEL write was found either). DATA throughout by
+# default since there's no evidence it's ever executed as code.
+RANGE { START $8000; END $B492; TYPE BYTETABLE; NAME "mcrsr5_data"; COMMENT "never found being paged in by anything on the disk - unused/vestigial, or paged in by a mechanism not yet found"; };

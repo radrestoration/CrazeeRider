@@ -1,0 +1,14 @@
+# build output
+build/
+/O.DOWN
+*.o
+*.PRG
+*.list
+/map.txt
+/*-map.txt
+__pycache__/
+
+# local / regenerable
+*.wav
+/disasm/--list/
+/disasm/enhanced/tune_timeline.json

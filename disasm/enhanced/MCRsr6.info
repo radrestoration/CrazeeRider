@@ -1,0 +1,214 @@
+GLOBAL {
+    INPUTNAME   "raw/36_MCRsr6";
+    OUTPUTNAME  "MCRsr6_clean.s";
+    STARTADDR   $8000;
+    CPU         "6502";
+    COMMENTS    2;
+};
+
+# ==============================================================================
+# MCRsr6 - BBC sideways-RAM bank 6 ("enhanced" attract-mode disk only).
+# Paged into $8000-$BFFF via ROMSEL ($FE30=6) by MCRider/MCRMod.
+# A complete, self-contained, direct-to-SN76489 tracker/player, PLUS its own
+# note-stream bytecode data in the file's tail ($9000-ish.."9BD0"-ish) - this
+# is almost certainly the long attract-mode tune itself, not just the engine.
+#
+# Trigger (traced in 36_MCRider, real base $0E00 not the catalog's $1900 -
+# GAME/MCRider is SAVEd from $E00 but the disk load-address field lies and
+# says $1900; DOWN.6502 relocates it back down to $E00 at runtime):
+#   - $05F4 = attract-mode stage/scene counter. Once it reaches 6, L111E
+#     (MCRider $111E) is called: ROMSEL=6, JSR entry_init_silence,
+#     Y=7: JSR entry_init_voices. Gated by flag byte L111D (bit 7) so it
+#     only fires once per attract cycle.
+#   - Separately, MCRMod (replacement for MODULE, loaded at the same $0900)
+#     arms User VIA Timer 2 ($FE68/$FE69) as an independent interrupt
+#     source, and on each Timer-2 IRQ pages in bank 6 and calls
+#     entry_frame_tick ($8006) - this is the real, hardware-timer-driven
+#     music tick, decoupled from the 50Hz vsync frame rate.
+#     ERRATUM - the reload value is NOT a fixed $0320 (that was a wrong
+#     read, done without a proper disassembly, of an unrelated nearby
+#     instruction). The real reload comes from a 6-entry table in
+#     MCRMod ($0997 lo-byte/$099D hi-byte, all lo-bytes 0: hi bytes
+#     $14,$16,$18,$1A,$1C,$1E -> 5120/5632/6144/6656/7168/7680 cycles),
+#     selected by a variable at BBC address $121A that MCRider's L11EC
+#     lets 2 keys nudge up/down 0-5 (an in-game tempo adjust - see
+#     MCRider's own disassembly around $11EC-$1219). $121A's static
+#     initial value is 3 -> reload 6656 cycles @ the BBC's 1MHz VIA
+#     clock = 150.24Hz, not 1250Hz. Confirmed by ear (first SID port
+#     attempt, built assuming 1250Hz, played ~8x too fast) - see
+#     src-c64/ATTRACTMUSIC.asm's header for the corrected derivation.
+#     The tempo-knob behavior itself isn't reproduced in the port, just
+#     its default setting.
+#   - Banks 4 and 7 (MCRsr4/MCRsr7) are read by MCRider as DATA tables
+#     (indexed sprite/graphics descriptor tables at $8000-$803F-ish while
+#     paged in), not further explored - they're the attract-mode VISUALS,
+#     unrelated to the music engine itself.
+#
+# Hardware output: via_send_byte bit-bangs the System VIA ($FE40/41/43) to
+# write SN76489 command bytes directly (bypassing OSWORD). Register
+# encoding confirmed standard: entry_init_silence writes (reg<<4)|0x8F for
+# reg=7,5,3,1 (the 4 attenuation registers - 3 tone channels + noise, in
+# the chip's normal 0-7 register numbering), i.e. latch+max-attenuation
+# (mute) on all 4 channels.
+#
+# Per-channel engine: 4 near-identical 783-byte ($30F) code blocks, one per
+# SN76489 channel (3 tone + noise - the noise block differs far more than
+# the 3 tone blocks differ from each other, consistent with the chip's
+# different noise-channel register semantics). Each channel has its own
+# ZP pointer pair (ch0=$80/81, ch1=$82/83, ch2=$84/85, ch3(noise)=$86/87)
+# walking its own note-stream, and its own small workspace arrays at
+# fixed strides from a base (confirmed strides: 8 bytes/entry for the
+# per-channel "ticks-until-next-event" counter L82A7-L82AE and a second
+# 8-entry array L82AB-L82B2; 31 bytes/entry for a mute/atten shadow
+# L82C8/L82E7/L8306/L8325; 46 bytes/entry for L833C/L836A/L8398/L83C6).
+# entry_init_voices resets these and reloads each channel's ZP pointer
+# pair from an 8-byte reset-vector table (see L829B/L829C below).
+#
+# BYTECODE FORMAT (reverse-engineered from the dispatcher at L83ED/L83EF/
+# L83F8, shared - duplicated per channel - by all 4 blocks):
+#   - L83E7: "dec <channel's L82A7+n>; beq L83F8; rts" - per-tick entry:
+#     decrement the channel's ticks-remaining counter; if not yet zero,
+#     just return (still holding the current note). If zero, fall into
+#     the stream reader below.
+#   - L83ED/L83EF: advance the channel's stream pointer by 3 (after a
+#     command) or by 2 (after a note) and jump to L83F8.
+#   - L83F8: read one byte from (ptr),0 - this is the event/opcode byte.
+#       * bit 7 CLEAR (0x00-0x7F): NOTE event, 2 bytes total.
+#         byte0 = pitch class. 0x00-0x3A = a real note: triggers a pitch
+#         table lookup (L8206/L8241, indexed via work_x/L82AF - channel
+#         transpose/octave?) and an attenuation update via
+#         set_channel_atten's $80E9 entry. 0x3B = REST/hold - skips the
+#         pitch-trigger side effects entirely (sustains current pitch).
+#         byte1 = duration class (0-30), converted via the L827B table
+#         (table value = class*3) into the reload value for the
+#         ticks-remaining counter (L82A7+n) - i.e. duration in
+#         engine-ticks = duration_class * 3.
+#       * bit 7 SET, value in {$80,$82,$84,...,$98} (13 even values):
+#         COMMAND event, 3 bytes total (opcode + 2 param bytes, read into
+#         X/$88 and $89). Dispatches via a *computed* JMP indirect: the
+#         low byte of the jump target is (opcode + $8F) mod 256, which
+#         maps $80..$98 (step 2) onto $0F..$27 (step 2) - i.e. directly
+#         onto this channel's 13-entry slice of ptr_table_1 (see below).
+#         JMP reads the pointer stored there and jumps to the real
+#         per-channel command handler. The exact semantics of each of the
+#         13 commands are NOT yet decoded (candidates given the available
+#         param bytes and the workspace arrays touched: set
+#         instrument/attenuation-curve, volume slide, loop/repeat-count,
+#         portamento, channel transpose) - next thing to chase.
+#     Any opcode byte outside {$00-$7F, $80,$82,...,$98} should not occur
+#     as a *top-level* event byte; other high-bit-set values visible in
+#     the tail data are command PARAM bytes (unrestricted range) or notes
+#     from a different channel's independently-laid-out stream, not a
+#     counterexample to the above.
+#
+# CONFIRMED BY EMULATION (disasm/tools/cpu6502.py + run_mcrsr6.py - a small
+# from-scratch 6502 interpreter, run directly against these real file
+# bytes): the 4 channel stream START addresses, reloaded by
+# entry_init_voices from an 8-byte reset table at $829B/$829C (odd Y
+# offsets 1,3,5,7 only - the loop runs 8 iterations but only the first 4
+# are meaningful; the rest overwrite unrelated stack-page bytes, harmless)
+# are: ch0=$911D, ch1=$92FC, ch2=$94D7, ch3(noise)=$971E - all inside this
+# same file, confirming MCRsr6 is fully self-contained: engine AND tune
+# data both live here.
+#
+# Running entry_init_silence then entry_init_voices(Y=7) then
+# entry_frame_tick repeatedly, logging every write to $FE41 (via_send_
+# byte's SN76489 data latch), shows the per-channel dispatcher correctly
+# walking real note/command sequences (pointers advance through many
+# distinct addresses, loop back on genuine musical repeats, no hangs).
+# CRITICAL FINDING: with entry_frame_tick's A parameter held at 0, every
+# channel's attenuation register (1/3/5/7) is written ONCE at init (to
+# $F = mute) and NEVER again in 20000+ ticks - i.e. it would be totally
+# silent. Grepping every overlay file for references to $239F (the
+# address MCRMod's real Timer-2 IRQ handler loads into A before calling
+# entry_frame_tick - see MCRMod notes elsewhere) turns up exactly two
+# hits in the whole enhanced disk: MCRMod's own `LDA $239F`, and one
+# `BIT $239F` in MCRider - NOTHING ever WRITES to $239F. It is almost
+# certainly a live screen-RAM byte (whatever the attract-mode graphics,
+# drawn by bank 4/7, happen to have put there), used as a cheap source
+# of frame-varying modulation rather than a dedicated envelope variable.
+# Feeding a nonzero A (tested with $FF; MCRMod's other two params, X=$0F
+# and Y=$D0, are literal constants baked into MCRMod itself, not
+# runtime-variable) immediately produces full ADSR-shaped attenuation
+# sweeps and varying tone frequencies on all 4 channels - this is a real,
+# audible tune once driven correctly. For the eventual SID port,
+# replacing this screen-byte hack with a real software envelope (as
+# already exists in src-c64/SIDMUSIC.asm) is the right call - bit-exact
+# reproduction of incidental screen content isn't practical or necessary.
+#
+# Tail data ($9000s onward): dense repeating patterns of exactly the
+# command-opcode values above ($80-$98 even, plus lots of $90-$96/$3B)
+# interleaved with small positive note/duration bytes - this is the
+# packed note-stream bytecode itself, confirmed walkable by emulation
+# starting from the 4 addresses above.
+#
+# FULL STRUCTURE EXTRACTED (disasm/tools/find_loop.py + extract_tune.py,
+# both run against the real file bytes): hashing the complete engine
+# state (all 4 stream pointers, ticks-remaining, call-stack depth, and
+# the CALL/LOOP return-address + loop-count arrays) after every tick
+# finds an EXACT repeat: state at tick 13453 == state at tick 32269.
+# I.e. a 13453-tick intro plays once, then an 18816-tick section loops
+# forever - not a single monolithic 6-minute file, a short self-player
+# loop, exactly as expected for an attract-mode idle track. 32269 ticks
+# captures the entire unique composition.
+# ERRATUM on the real-world seconds originally quoted here: they used
+# the wrong 1250Hz tick rate (see the Timer-2-reload erratum above) -
+# at the real 150.24Hz default rate that's a ~89.5s intro, then a
+# ~125.2s (~2min) loop, ~214.8s (~3m35s) total for intro+one loop pass -
+# much more plausible for a real attract-mode track than the original
+# (wrong) ~25.8s figure, and corroborated by ear (see ATTRACTMUSIC.asm).
+# The tick COUNTS themselves (13453/18816/32269) are unaffected - they
+# come from the simulation's own call-count, not real time.
+# extract_tune.py reconstructs real per-channel note/duration/attenuation
+# events from the actual SN76489 writes (pairing tone-register latch+
+# continuation bytes into 10-bit periods, matching them against
+# pitch_table_lo/hi) and dumps the complete intro+loop timeline to
+# disasm/enhanced/tune_timeline.json. Spot-checked output is musically
+# coherent: channel 3 (noise) plays a steady kick/hihat-style rhythm
+# (alternating 2 noise-control values at 6/12/24-tick intervals);
+# channels 0-2 play arpeggiated bass/chord figures (rapid alternation
+# between 2-3 notes, e.g. G1/G2/F2/A2/D2) plus what looks like a software
+# vibrato on at least one channel (period jittering +/-1-2 units at a
+# 1-tick rate around a held note) - both totally standard SN76489-era
+# tracker techniques, not simulation artifacts.
+# ==============================================================================
+
+LABEL { NAME "entry_init_silence"; ADDR $80AD; COMMENT "jump-table slot 0 - mutes all 4 SN76489 channels (3 tone + noise) via standard reg1/3/5/7 = atten regs"; };
+LABEL { NAME "entry_init_voices";  ADDR $8121; COMMENT "jump-table slot 1 - called with Y=7 from MCRider; zeroes per-channel state, reloads the 4 stream pointer pairs from the L829B/L829C reset table"; };
+LABEL { NAME "entry_frame_tick";   ADDR $8077; COMMENT "jump-table slot 2 - the real music tick, driven by MCRMod's User-VIA Timer2 IRQ, NOT vsync"; };
+LABEL { NAME "entry_4";            ADDR $809B; COMMENT "jump-table slot 3 - calls entry_frame_tick's first sub-call twice; never seen called from MCRider via a literal JSR"; };
+LABEL { NAME "via_send_byte";      ADDR $8103; COMMENT "direct SN76489 write via System VIA ($FE40/$FE41/$FE43) - bypasses OSWORD entirely"; };
+LABEL { NAME "set_channel_atten";  ADDR $80CC; COMMENT "looks up L9AD0 attenuation table, sends via via_send_byte"; };
+LABEL { NAME "work_a"; ADDR $800E; };
+LABEL { NAME "work_x"; ADDR $800D; };
+LABEL { NAME "work_y"; ADDR $800C; };
+
+LABEL { NAME "ch_ticks_remaining"; ADDR $82A7; COMMENT "CONFIRMED (traced entry_init_voices in the emulator): really only a 4-byte array, one per real channel 0-3 - 'ticks until next stream event' countdown, decremented at each channel's own hardcoded copy of L83E7. entry_init_voices's reset loop runs x=7..0 (8 iterations, matching an abandoned/never-finished 8-channel design) but only x=0..3's stores land here; x=4..7's stores alias ch_counter2 and get overwritten later in the same loop, and the Y-indexed pointer-pair reload for x=3..0 (Y wraps negative) harmlessly scribbles into unused low stack-page bytes instead of real workspace."; };
+LABEL { NAME "ch_counter2";        ADDR $82AB; COMMENT "CONFIRMED: true 4-byte array, one per channel - the per-channel CALL/LOOP-START pattern-nesting depth counter (starts at 7, decremented on CALL/LOOP-START push, incremented on RETURN pop) - see ch_ret_lo/ch_ret_hi/ch_loop_n below."; };
+LABEL { NAME "ch_ret_lo"; ADDR $834D; COMMENT "8-slot array indexed by ch_counter2 - low byte of the return/loop-back stream address pushed by CALL ($80)/LOOP-START ($92)/CALL+transpose ($82)"; };
+LABEL { NAME "ch_ret_hi"; ADDR $8355; COMMENT "high byte counterpart of ch_ret_lo"; };
+LABEL { NAME "ch_loop_n"; ADDR $8345; COMMENT "8-slot array indexed by ch_counter2 - loop-start's saved param1 (N), read back by LOOP-END ($94) as the countdown; semantics of how/when it seeds the live countdown not fully nailed by static reading, but emulation (disasm/tools/run_mcrsr6.py) confirms the real bytes drive genuine, non-hanging loop/call behavior, so it's correct regardless."; };
+LABEL { NAME "ch_atten_shadow0";   ADDR $82C8; COMMENT "per-channel mute/attenuation shadow, 1 of 4, stride 0x1F=31 bytes - zeroed by entry_init_silence"; };
+LABEL { NAME "ch_atten_shadow1";   ADDR $82E7; };
+LABEL { NAME "ch_atten_shadow2";   ADDR $8306; };
+LABEL { NAME "ch_atten_shadow3";   ADDR $8325; };
+LABEL { NAME "ch_state0";          ADDR $833C; COMMENT "per-channel state, 1 of 4, stride 0x2E=46 bytes - zeroed by entry_init_voices"; };
+LABEL { NAME "ch_state1";          ADDR $836A; };
+LABEL { NAME "ch_state2";          ADDR $8398; };
+LABEL { NAME "ch_state3";          ADDR $83C6; };
+
+LABEL { NAME "duration_table_x3";  ADDR $827B; COMMENT "31 entries, value = index*3 - converts a stream duration-class byte into engine-ticks"; };
+LABEL { NAME "pitch_table_lo";     ADDR $8206; COMMENT "58-entry chromatic SN76489 tone-period table, low byte (pair with pitch_table_hi) - CONFIRMED: period[i]|,hi[i]<<8 is monotonic descending with ratio 0.9437-0.9468 per step, i.e. real semitones (2^-1/12=0.94387); period[0]=1012 (lowest note) down to period[57]=37 (highest), entry 58 = 0 terminator. At a 4MHz SN76489 clock (BBC's actual sound-chip clock) this spans roughly B2 (124Hz) to ~G#7 (3.4kHz) - a plausible ~4.8-octave tracker range. Note bytes 0-57 ($00-$39) in the stream index this table directly; note value $3A is the table's own terminator entry (unused by real notes); $3B is the stream's separate REST/hold marker, not a table index."; };
+LABEL { NAME "pitch_table_hi";     ADDR $8241; COMMENT "the above table's high byte (0-3, since periods top out at 1012)"; };
+
+LABEL { NAME "stream_dispatch_lo"; ADDR $83ED; COMMENT "shared per-channel tail: advance stream ptr by A (3 for command, falls through from L83EF's generic +A), then read next event"; };
+LABEL { NAME "stream_advance";     ADDR $83EF; };
+LABEL { NAME "stream_read_event";  ADDR $83F8; COMMENT "reads (ptr),0: bit7 clear=note event (2 bytes), bit7 set + in {$80,82,..,98}=command event (3 bytes), computed JMP indirect via ptr_table_1 slice"; };
+LABEL { NAME "stream_note_common"; ADDR $8412; COMMENT "note value in A; cmp #$3B (REST/hold marker) beq L8455 skips pitch retrigger; else does pitch table lookup + attenuation update"; };
+LABEL { NAME "stream_event_done";  ADDR $8455; COMMENT "common tail for both note paths: read duration-class byte, look up duration_table_x3, reload ch_ticks_remaining, advance ptr by 2"; };
+
+RANGE { START $8000; END $800B; TYPE CODE; NAME "jumptable"; COMMENT "4 entry points, 3 bytes each (JMP addr)"; };
+RANGE { START $800F; END $8076; TYPE ADDRTABLE; NAME "ptr_table_1"; COMMENT "52 words in 4 groups of 13 ($86xx/$89xx/$8Cxx/$8Fxx) - per-channel 13-entry COMMAND-opcode jump tables, selected by stream_read_event's computed JMP indirect for opcodes $80,$82,...,$98"; };
+RANGE { START $8206; END $8240; TYPE BYTETABLE; NAME "pitch_table_lo"; COMMENT "59 entries (58 real notes + 1 zero terminator), period low byte"; };
+RANGE { START $8241; END $827A; TYPE BYTETABLE; NAME "pitch_table_hi"; COMMENT "59 entries, period high byte (0-3)"; };
+RANGE { START $827B; END $8299; TYPE BYTETABLE; NAME "duration_table_x3"; COMMENT "31 entries, n*3 for n=0..30"; };

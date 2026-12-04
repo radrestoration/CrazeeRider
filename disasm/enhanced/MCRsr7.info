@@ -1,0 +1,15 @@
+GLOBAL {
+    INPUTNAME   "raw/36_MCRsr7";
+    OUTPUTNAME  "MCRsr7_clean.s";
+    STARTADDR   $8000;
+    CPU         "6502";
+    COMMENTS    2;
+};
+
+# CONFIRMED (same ROMSEL=7 check as MCRsr4/MCRsr5): exactly 1 genuine
+# call site found in MCRider (ROMSEL=7 immediately before a JSR), and
+# its target ($14EE) is inside MCRider's OWN code, not this bank's
+# content - same pattern as MCRsr4: this bank is read as DATA via
+# direct indexed addressing (confirmed earlier: L1564 reads
+# $8000,Y/$8014,Y/$8028,Y/$803C,Y from this bank), never executed.
+RANGE { START $8000; END $9F8F; TYPE BYTETABLE; NAME "mcrsr7_data"; COMMENT "graphics/sprite data for attract-mode visuals - read via direct indexed access from MCRider, never executed"; };
