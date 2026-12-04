@@ -7,6 +7,18 @@ GLOBAL {
 };
 
 # ==============================================================================
+# CORRECTIONS (2026-12). Parts of the notes below are wrong:
+# - The tick is 50 Hz, not 150 Hz or 1250 Hz. MCRMod calls it once per
+#   frame, from the second of the two Timer 2 screen interrupts that
+#   follow vertical sync; the $121A "tempo" keys move the first of them.
+# - $239F is not a screen byte: it is the sound on/off flag, normally $FF,
+#   so the attenuation data is real.
+# - Both noise settings the tune sounds are white noise: the second byte
+#   of each pair written to the chip replaces the first.
+# - The tools and SID player named below that depend on those readings
+#   have been removed (see git history). The C64 now runs this engine
+#   itself: src-c64/ATTRACTSN.asm, tools/relocate_attract.py.
+#
 # MCRsr6 - BBC sideways-RAM bank 6 ("enhanced" attract-mode disk only).
 # Paged into $8000-$BFFF via ROMSEL ($FE30=6) by MCRider/MCRMod.
 # A complete, self-contained, direct-to-SN76489 tracker/player, PLUS its own

@@ -29,50 +29,15 @@ CIA2_PRA     = $DD00
 ; of which VIC bank is selected.
 CLR_BASE     = $D800
 
-; Road/game screen layout - VIC bank 2 ($8000-$BFFF), selected once at
-; init and left alone (see C64SCREEN.asm's c64_screen_init).
-;
-; History: bank 2 was tried first and rejected because VIC-II has a
-; hardware quirk where banks 0 and 2 each have a 4K window
-; ($1000-$1FFF / $9000-$9FFF) hard-wired to show character ROM instead
-; of RAM, regardless of what's actually written there - confirmed the
-; hard way (bitmap data in that window displayed as a dense,
-; text-shaped pattern - literal font ROM bleeding through,
-; reinterpreted as 2bpp pixels). Moved to bank 3 ($C000-$FFFF, clear of
-; that window) instead.
-;
-; Bank 3 then turned out to have a DIFFERENT, CPU-side shadow: its
-; bitmap (bank-offset $2000, absolute $E000-$FF3F, chosen to dodge the
-; $D000-$DFFF I/O hole) sits inside the KERNAL ROM's own address range.
-; Writes there are fine (writes always bypass ROM/IO-banking on the
-; 6502's $01-port memory config), but mvemybik's sprite blit (SPRITES.
-; asm) does a genuine READ-modify-write EOR, not a blind poke - and
-; CPU READS *are* affected by $01-port banking. With the KERNAL banked
-; in (the default, never changed), every read-back during that EOR was
-; silently pulling KERNAL ROM bytes instead of the bitmap's actual RAM
-; content, XORing the sprite against essentially random ROM data -
-; this was the real cause of the "corrupted squares", confirmed by
-; comparing a live VICE memory dump (bank ram) against the KERNAL ROM
-; image byte-for-byte: they matched. (display_road/update_road/
-; blit_mountains never showed this because they're pure pokes, no
-; read-back - the old "this code never reads its own bitmap back"
-; assumption below was true right up until mvemybik's XOR blit was
-; added.)
-;
-; Back to bank 2, this time placing the bitmap at bank-offset $2000
-; (absolute $A000-$BF3F) instead of offset $0000 - that's clear of the
-; $9000-$9FFF VIC-II char-ROM shadow (which only covers the bank's
-; SECOND 4K, not $A000-$BFFF). $A000-$BFFF is BASIC ROM on the CPU
-; side, though, so c64_screen_init also banks BASIC out via the $01
-; port ($36: BASIC -> RAM, KERNAL and I/O left alone) - KERNAL stays
-; in since SIDMUSIC.asm/ATTRACTMUSIC.asm/this file's own irq_sky_split
-; all deliberately chain to KERNAL's $EA31 for free keyboard scanning,
-; and nothing here calls into BASIC ROM at all, so banking it out costs
-; nothing.
-;
-; Screen/colour-pointer RAM goes in the bank's one remaining free,
-; non-shadowed 1K-aligned spot: bank offset $0000 (absolute $8000) -
-; see C64SCREEN.asm for the $D018 derivation.
+; Screen layout: VIC bank 2 ($8000-$BFFF), selected once at init.
+;   $8000  screen/colour-pointer RAM (sprite pointers in its last 8 bytes)
+;   $A000  bitmap, $A000-$BF3F
+; Two ROM shadows rule out the other places:
+; - the VIC sees character ROM at $9000-$9FFF in this bank (and at
+;   $1000-$1FFF in bank 0);
+; - the sprite blit reads the bitmap back, so the CPU must see RAM there:
+;   a bitmap under KERNAL ($E000) read ROM bytes. $A000 is under BASIC,
+;   which c64_screen_init banks out ($01=$36).
 BITMAP_BASE  = $A000
 SCN_BASE     = $8000
 ; Sprite data must live in the same 16K VIC bank, 64-byte aligned.

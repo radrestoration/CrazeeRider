@@ -9,13 +9,6 @@
 
 exec:
 
-LDA #<event
-STA $220
-LDA #>event
-STA $221
-LDA #14
-LDX #4
-JSR osbyte
 LDX #1
 JSR keyinfo  ; Display K
 LDX #2
@@ -279,6 +272,7 @@ JSR flush  ; FX 15,0 when escape is pressed or when you don't qualify
 JSR hig  ; See if new hi, process if it is.
 
 dispheader:
+JSR attract_stop  ; C64: count idle rounds from here
 LDA #0
 STA jmpstart
 STA grahold
@@ -304,6 +298,7 @@ JSR spctstloop
 BNE waitspc
 
 waitspc2:
+JSR attract_stop  ; C64: attract tune off, the game is starting
 LDX #$3F
 LDA #0
 delchflg:
@@ -333,6 +328,7 @@ BEQ waitspc2
 DEC temp2
 BNE waitspc1
 JSR clstop
+JSR attract_title_round  ; C64: attract tune after a while
 JMP disphe0
 
 spctstloop:

@@ -24,27 +24,39 @@ with the machine-specific parts rewritten:
 - **Screen:** BBC and C64 bitmaps share the 320-bytes-per-row layout, so
   BBC addresses translate by row (`bbc_to_c64`, used by `pstring`;
   `xycalc` shifts Y >= 200 up 48 lines for the dashboard digits).
-- **Music:** `SIDMUSIC.asm` is a 3-voice SID player reading the BBC tune
-  data in `MUSIC1.asm`, PAL or NTSC detected at runtime. The BBC
-  envelopes are converted to SID ADSR plus a software pitch envelope.
+- **Sound effects:** `SOUND.asm` implements `OSWORD 7` and the BBC
+  envelopes on SID, for both effects and tunes. Its header lists the
+  approximations.
+- **Music:** `SIDMUSIC.asm` is the BBC's own tune player, reading the data
+  in `MUSIC1.asm` and issuing `SOUND` commands at 50 Hz. PAL or NTSC is
+  detected at runtime and the tempo is the same on both.
+
+- **Attract tune:** after about a minute idle at the title screen, the
+  Enhanced version's tune plays until the game starts. Its original BBC
+  engine and data run unchanged but for their address
+  (`tools/relocate_attract.py` moves them to `$E000`); only the sound chip
+  is imitated, in `ATTRACTSN.asm`. `make attract-native` is a listening
+  test with controls.
 
 `src/DOWN.6502` (the BBC relocating loader) is not needed on the C64.
 
 ## C64 to-do
 
 - Play-test the whole game flow: race, track end, high scores, name entry.
-- Sound effects: `OSWORD 7` is a no-op, so all effects are silent.
-- The BBC palette changes partway down the screen (`MODULE.asm`
-  `framev`/`myirq`) are never called; check which colours are wrong.
+- Check the sound effects by ear (engine, skid, passing, crash, bonus,
+  start lights, finish line).
+- The BBC palette changes partway down the screen
+  (`src/MODULE.6502` `framev`/`myirq`) are not ported; check which
+  colours are wrong.
 - Review the layout changes made for the 48-line sky: SCORE top left, the
   minimap lifted 10 lines (bottom clipped by the mountains), start lights
   right of the map, hit icons squeezed into 3 rows, high-score table 2
   rows higher.
 - The dashboard panel (`O.NEWPANL`) is drawn without its bottom row.
-- Music is unconfirmed by ear, including envelope 7's `T=129`
-  interpretation. SID release always reaches zero, unlike the BBC's.
-- Decide whether either of the other attract music versions
-  (`make attract-test`, `make attract-idiom`) replaces `SIDMUSIC.asm`.
+- Check the three tunes by ear (between tracks, new high score, every
+  seventh track).
+- Attract tune: it sounds "bloopy" around 2:20 (the bridge).
+- Attract tune: check the drums and timing on real hardware.
 
 ## Controls
 
@@ -57,7 +69,7 @@ Original BBC keys (all still active, unchanged):
 | SPACE | start / continue |
 | P | pause (press again to resume) |
 | K | toggle keyboard/joystick option (letter shown at the bottom) |
-| S | sound on/off (no sound effects yet) |
+| S | sound effects on/off |
 | ESC (RUN/STOP) | quit the race |
 | 1-6 (title screen) | choose starting track |
 
@@ -77,7 +89,7 @@ Additions for the C64 (extra ways to do the same things, listed in
 make          # both versions
 make bbc      # build/bbc/CrazeeRiderBBC.ssd
 make c64      # build/c64/CrazeeRider-c64.PRG
-make help     # all targets, including the attract music test harnesses
+make help     # all targets, including the attract tune listening test
 make clean    # remove build output
 ```
 
@@ -102,19 +114,19 @@ The BBC disc image loads in any BBC emulator (B-em, BeebEm).
 - `src-c64/*.asm` - the C64 port's ca65 source.
 - `object/O.*` - BBC graphics/data binaries, `.incbin`'d unchanged where
   referenced (KERB/ROFFSET/KERBGRA/END2's bike sprites).
-- `src-c64/SIDMUSIC.asm` - the real SID music engine.
-- `src-c64/PITCHLUT.asm`, `src-c64/ENVELOPES.asm` - generated data (see
-  the tools below), `.include`d by `SIDMUSIC.asm`. Don't hand-edit -
+- `src-c64/SIDMUSIC.asm`, `src-c64/SOUND.asm` - tune player and sound
+  driver.
+- `src-c64/ATTRACTGAME.asm`, `ATTRACTSN.asm`, `ATTRACTTEST.asm` - the
+  attract tune in the game, its sound chip imitation, and the listening
+  test.
+- `src-c64/PITCHLUT.asm` - generated pitch tables. Don't hand-edit -
   re-run the generator instead.
 - `tools/beebasm2ca65.py` - the mechanical syntax converter.
-- `tools/gen_pitch_lut.py`, `tools/gen_envelope_adsr.py` - generate
-  `PITCHLUT.asm`/`ENVELOPES.asm` from the documented BBC SOUND/ENVELOPE
-  formulas.
+- `tools/gen_pitch_lut.py` - generates `PITCHLUT.asm` from the BBC
+  `SOUND` pitch scale.
 - `Master-c64.mak.asm` - build entry point (mirrors the original
   `Master.mak`'s file order).
 - `crazeerider-c64.cfg` - cc65 linker config (same shape as
   Galaforce1C64's).
 - `tools/`, `disasm/` - generators and the analysis of the Enhanced
-  version's music. `disasm/enhanced/tune_timeline.json` is not kept in
-  git: run `python3 disasm/tools/extract_tune.py` before
-  `tools/gen_attract_data.py`.
+  version.

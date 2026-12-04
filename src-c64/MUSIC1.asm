@@ -3,16 +3,8 @@
 ;\ (c) Kevin Edwards 1986-2018
 ;\ Twitter @KevEdwardsRetro
 ;
-; C64 port: this file is now DATA ONLY. The original beebasm source's
-; OSWORD-based control-flow routines (StartTune/Refresh/MusicTest/Stop/
-; tune/tune0/tune1, and their WK/CNT/IX/SPD/SND/DUR workspace) have been
-; removed - they're mechanically translatable but meaningless on SID
-; (OSWORD &7 is a BBC OS call into the SN76489). See src-c64/SIDMUSIC.asm
-; for the real SID-driving replacement, which defines "tune"/"StartTune"
-; itself and reads the tables below directly, under the exact same
-; external calling convention (JSR tune with Y = the LT table's byte
-; offset for the chosen tune) the 3 real call sites (INIT.asm/HIGH.asm)
-; already use unchanged.
+; C64 port: data only. The original's player routines are in
+; SIDMUSIC.asm, which reads these tables.
 ;
 ;\ REM SAVE":2.MUSIC1"
 ;\ REM "Crazee Rider" Music Program

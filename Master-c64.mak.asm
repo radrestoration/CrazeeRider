@@ -12,7 +12,8 @@
 ;;                           colour split IRQ
 ;;  - src-c64/c64_stubs.asm  the few OS calls the game relies on: INKEY
 ;;                           (keyboard + joystick), vsync, name entry.
-;;                           Sound effects (OSWORD 7) are still no-ops.
+;;  - src-c64/SOUND.asm      sound effects: OSWORD 7 and the BBC
+;;                           envelopes on SID
 ;;
 ;; src/DOWN.6502 is NOT translated/included: it's the BBC's own
 ;; relocating loader, meaningless on C64 where the KERNAL loader puts the
@@ -30,6 +31,8 @@
 .segment "CODE"
     ; Code execution starts cleanly right here at address $080D
     sei
+
+    jsr attract_load            ; before the screen overwrites its copy
 
     ; The BBC loader (DOWN.6502 "killzp") zeroes zero page before the
     ; game starts, and the game relies on it: stale bike pointers/sizes
@@ -59,6 +62,8 @@ clr_zp2:
 
 .include "src-c64/c64_stubs.asm"
 .include "src-c64/SIDMUSIC.asm"
+.include "src-c64/SOUND.asm"
+.include "src-c64/ATTRACTGAME.asm"
 .include "src-c64/C64SCREEN.asm"
 
 .include "src-c64/MODULE.asm"

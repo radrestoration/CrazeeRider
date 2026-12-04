@@ -17,13 +17,13 @@ C64 := build/c64
 
 BBC_SSD   := $(BBC)/CrazeeRiderBBC.ssd
 C64_PRG   := $(C64)/CrazeeRider-c64.PRG
-TEST_PRG  := $(C64)/AttractTest-c64.PRG
-IDIOM_PRG := $(C64)/AttractIdiom-c64.PRG
+ATTRACT_BIN := $(C64)/attract_e000.bin
+NATIVE_PRG := $(C64)/AttractNative-c64.PRG
 
-C64_DEPS := $(wildcard src-c64/*.asm src-c64/*.inc object/O.* object-c64/O.*)
+C64_DEPS := $(wildcard src-c64/*.asm src-c64/*.inc object/O.* object-c64/O.*) \
+            disasm/enhanced/raw/36_MCRsr6
 
-.PHONY: all bbc c64 attract-test attract-idiom run run-c64 \
-        run-attract-test run-attract-idiom clean help
+.PHONY: all bbc c64 run run-c64 attract-native run-attract-native clean help
 .DELETE_ON_ERROR:
 
 all: bbc c64
@@ -33,15 +33,13 @@ help:
 	@echo "make bbc               $(BBC_SSD)"
 	@echo "make c64               $(C64_PRG)"
 	@echo "make run (run-c64)     build and run the C64 game in VICE"
-	@echo "make attract-test      C64 attract music test harness"
-	@echo "make attract-idiom     C64 'idiomatic SID' music test harness"
-	@echo "make run-attract-test / run-attract-idiom"
+	@echo "make attract-native    attract tune listening test"
+	@echo "make run-attract-native"
 	@echo "make clean             remove build output"
 
 bbc: $(BBC_SSD)
 c64: $(C64_PRG)
-attract-test: $(TEST_PRG)
-attract-idiom: $(IDIOM_PRG)
+attract-native: $(NATIVE_PRG)
 
 # Prebuild writes O.DOWN to the project root, where Master.mak INCBINs it.
 $(BBC_SSD): Master.mak Prebuild.mak CR_BLANK.SSD bas_extra/LOADER.bas.txt \
@@ -56,9 +54,14 @@ $(1): $(2) $(3) $$(C64_DEPS) | $$(C64)
 	$$(LD65) -C $(3) -m $$(@:.PRG=.map) -o $$@ $$(@:.PRG=.o) $$(C64LIB)
 endef
 
+# The attract tune engine, moved to where the game can run it (takes a while).
+$(ATTRACT_BIN): tools/relocate_attract.py disasm/tools/cpu6502.py \
+                disasm/enhanced/raw/36_MCRsr6 | $(C64)
+	python3 tools/relocate_attract.py $@
+
+$(C64_PRG): $(ATTRACT_BIN)
 $(eval $(call c64_program,$(C64_PRG),Master-c64.mak.asm,crazeerider-c64.cfg))
-$(eval $(call c64_program,$(TEST_PRG),Attract-test-c64.mak.asm,attract-test-c64.cfg))
-$(eval $(call c64_program,$(IDIOM_PRG),AttractIdiom-test-c64.mak.asm,attract-test-c64.cfg))
+$(eval $(call c64_program,$(NATIVE_PRG),AttractNative-test-c64.mak.asm,crazeerider-c64.cfg))
 
 $(BBC) $(C64):
 	mkdir -p $@
@@ -66,9 +69,7 @@ $(BBC) $(C64):
 run: run-c64
 run-c64: $(C64_PRG)
 	$(X64) $(X64FLAGS) $<
-run-attract-test: $(TEST_PRG)
-	$(X64) $(X64FLAGS) $<
-run-attract-idiom: $(IDIOM_PRG)
+run-attract-native: $(NATIVE_PRG)
 	$(X64) $(X64FLAGS) $<
 
 clean:

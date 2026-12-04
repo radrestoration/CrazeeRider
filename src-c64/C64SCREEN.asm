@@ -59,11 +59,8 @@ c64_screen_init:
     ; $E000-$FFFF, CHAREN=1 keeps I/O at $D000-$DFFF). The bitmap lives
     ; at $A000-$BF3F (see c64.inc) and mvemybik's sprite blit reads it
     ; back (EOR) as well as writing it, so the CPU needs to see real
-    ; RAM there, not BASIC ROM. KERNAL is left in: SIDMUSIC.asm/
-    ; ATTRACTMUSIC.asm/this file's own irq_sky_split all chain to
-    ; KERNAL's $EA31 for free keyboard scanning, and nothing here calls
-    ; into BASIC ROM, so there's no downside to leaving it banked out
-    ; permanently from here on.
+    ; RAM there, not BASIC ROM. KERNAL stays in (the IRQs return through
+    ; its $EA81 and osrdch uses its key table); nothing calls BASIC.
     lda #$36
     sta $01
 
@@ -86,10 +83,8 @@ c64_screen_init:
     lda #%00011000
     sta VIC_CTRL2
 
-    ; Placeholder colours - real per-area colours come from the
-    ; converted graphics (screen/colour RAM) plus whatever raster-split
-    ; accents get added later (see the BBC mode 5 palette-split note in
-    ; the port planning discussion).
+    ; Black border and background (the sky/road IRQ changes the
+    ; background later).
     lda #0
     sta VIC_BORDER
     sta VIC_BG_CLR0
@@ -98,20 +93,9 @@ c64_screen_init:
     jsr csi_clear_screen
     jsr csi_clear_colour
 
-    ; COLOUR PASS - verified, not guessed, for pixel-values 1/2/3 now.
-    ; Pixel-value 2 (screen RAM lower nibble): traced ROAD1.asm's
-    ; draw_trk_row/init_right (the left/right off-road fill) and
-    ; confirmed it's the grass/off-road area - green.
-    ; Pixel-values 1 and 3 (screen RAM upper nibble / colour RAM):
-    ; traced process_kerb2's left_kerb_gra lookup (UPDATE.asm) to the
-    ; actual converted kerb-texture data (object-c64/O.KERBGRA) and
-    ; decoded it directly (see tools/ - same technique as the mountain
-    ; verification) - it's a red/white zigzag stripe pattern (960
-    ; pixel-2/green, 360 pixel-1, 360 pixel-3, 240 pixel-0/background
-    ; across the whole file; visually a clean diagonal zigzag, not
-    ; noise). That means my original guess had 1 and 3 backwards (had
-    ; screen-RAM-upper as white, colour-RAM as light grey) - corrected
-    ; here: pixel-value 1 = red, pixel-value 3 = white.
+    ; One colour set for the whole screen (blit_mountains overrides row 5).
+    ; Pixel value 2 is the grass; 1 and 3 are the red and white of the kerb
+    ; stripes (checked against object-c64/O.KERBGRA).
     lda #$25            ; upper nibble=2(red, pixel1), lower nibble=5(green, pixel2)
     jsr csi_fill_screen
     lda #$01            ; white, pixel3
@@ -144,7 +128,7 @@ csi_cb_byte:
     inc temp1+1
     dex
     bne csi_cb_page
-    ; final partial page: 64 bytes at temp1 (now $FF00)
+    ; final partial page: 64 bytes at temp1 ($BF00)
     ldy #0
 csi_cb_tail:
     sta (temp1),y
@@ -153,7 +137,7 @@ csi_cb_tail:
     bne csi_cb_tail
     rts
 
-; Clears 1024 bytes from SCN_BASE ($C000-$C3FF) - the screen/colour-
+; Clears 1024 bytes from SCN_BASE ($8000-$83FF) - the screen/colour-
 ; pointer RAM block (1000 bytes used for 40*25) plus its trailing 8
 ; sprite-pointer bytes, zeroed as a safe starting default.
 csi_clear_screen:
@@ -199,8 +183,7 @@ csi_cc_byte:
 
 ; csi_fill_screen/csi_fill_colour: A = fill byte. Same 1024-byte-block
 ; shape as csi_clear_screen/csi_clear_colour, parameterised instead of
-; hardcoded to 0 - see the "rough first colour pass" in
-; c64_screen_init.
+; hardcoded to 0 - see c64_screen_init.
 csi_fill_screen:
     pha
     lda #0
@@ -242,7 +225,7 @@ csi_fc_byte:
 ; blit_mountains: one-time copy of the converted mountain graphics
 ; (mount_gra, defined in KERB.asm from object-c64/O.MOUNTIN) into
 ; bitmap row 5 (Y=40-47, the bottom of the sky, directly above the
-; road which starts at ytop=48 - see CONST.asm). On the BBC this
+; road - see CONST.asm). On the BBC this
 ; needed no runtime draw call at all: the graphics data was loaded
 ; directly at its target screen address as part of the program's own
 ; memory layout, so it was simply already there. C64's bitmap memory
@@ -254,10 +237,8 @@ csi_fc_byte:
 ; mount_gra is 512 bytes = 64 cells (a tileable 64-cell-wide repeating
 ; motif, confirmed by rendering it during format verification - see
 ; tools/verify_bbc_mode5_format.py's sibling check on this asset).
-; This screen is 40 cells wide, so only the first 40 cells (one
-; screen's worth) are used - the real game likely scrolls this as a
-; parallax background while driving; that's not implemented here, this
-; is a static backdrop for the first prototype.
+; The screen is 40 cells wide, so this draws the first 40; proc_mount
+; (ROUT1.asm) redraws it as the road turns.
 blit_mountains:
     lda #<mount_gra
     sta temp1
@@ -496,11 +477,8 @@ b2c_rowok:
     adc temp+3
     rts
 
-; Sky colour (background, pixel-value 0) above the road, a darker
-; ground colour below it - the C64-native equivalent of BBC MODE 5's
-; own mid-frame palette-split trick (see the port planning
-; discussion), done here with a raster IRQ toggling $D021 instead of
-; BBC's VideoULA palette-register rewrite.
+; Sky/road split: a raster IRQ changes the background colour ($D021) at
+; the horizon, standing in for the BBC's mid-frame palette change.
 ;
 ; Raster line numbers: VIC-II's 25-row (RSEL=1) display window is raster
 ; lines 51-250 on both PAL (6569) and NTSC (6567) - only the number of
@@ -514,10 +492,7 @@ TOP_SPLIT_LINE_PAL  = 51
 TOP_SPLIT_LINE_NTSC = 51
 
 SKY_COLOUR  = 6              ; blue
-ROAD_COLOUR = 11              ; dark grey - shared by the road and
-                               ; everything below it for now (the gap/
-                               ; dashboard rows have no real content
-                               ; yet either)
+ROAD_COLOUR = 11              ; dark grey: the road and everything below it
 
 .segment "DATA"
 
@@ -549,18 +524,9 @@ SPLIT_LEAD = 3
 ; setup_sky_split: installs the raster IRQ described above. Call once,
 ; after all static drawing is done, then cli.
 ;
-; CORRECTED: this used to claim no CIA1-disable was needed since this
-; is "the only interrupt source active" on this diagnostic path - that
-; was wrong. CIA1 Timer A generates the KERNAL jiffy-clock IRQ by
-; default REGARDLESS of what this code installs; it was never actually
-; disabled anywhere on this path, so it kept firing (~60/sec) through
-; the same $0314 vector this overwrites. irq_sky_split never acked
-; CIA1's own interrupt source ($DC0D) - only VIC_IRQ - so that IRQ
-; never cleared, and a level-triggered, un-acked IRQ re-fires
-; immediately after every RTI: the handler was re-entering constantly
-; instead of twice a frame, which reads as the whole screen flickering
-; (reported after the first real test). Same CIA1-disable sequence
-; sid_music_init already uses, just missing here.
+; CIA1's timer IRQ is disabled first: it shares the $0314 vector, this
+; handler never acknowledges it, and left enabled it re-enters constantly
+; (the whole screen flickers).
 setup_sky_split:
     lda #$7F
     sta $DC0D
@@ -650,6 +616,8 @@ iss_delay:
     sta VIC_RASTER
     lda #1
     sta split_state
+    jsr sound_tick              ; effects: plenty of time before the next IRQ
+    jsr attract_irq_tick        ; attract tune: up to about half a frame
     jmp iss_done
 
 iss_to_sky:

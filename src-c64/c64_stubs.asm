@@ -5,8 +5,8 @@
 ;   OSBYTE 19   wait for vertical sync
 ;   OSBYTE $80  joystick as an ADC channel (the K option)
 ;   OSRDCH      wait for a key (high-score name entry), via a CIA scan
-; Everything else (sound via OSWORD 7, OSWRCH, other OSBYTEs) is a
-; no-op - sound effects are not implemented yet.
+;   OSWORD 7    SOUND, passed to SOUND.asm
+; Everything else (OSWRCH, OSASCI, other OSWORDs and OSBYTEs) is a no-op.
 ;
 ; Keyboard is scanned directly through CIA1 with interrupts off so the
 ; KERNAL scan run from our IRQ handlers can't interleave. Joystick port
@@ -14,9 +14,13 @@
 ;
 .segment "CODE"
 
+osword:
+    cmp #7              ; SOUND
+    bne os_none
+    jmp sound_osword    ; SOUND.asm
 osasci:
 oswrch:
-osword:
+os_none:
     rts
 
 osbyte:
@@ -79,6 +83,16 @@ ik_down:
 ; no IRQ cooperation.
 ob_vsync:
     pha
+    ; the attract tune's interrupt can run over the line waited for below,
+    ; so while it plays, wait for the next frame interrupt instead
+    lda attract_on
+    beq vs_leave
+    lda attract_frames
+vs_frame:
+    cmp attract_frames
+    beq vs_frame
+    pla
+    rts
 vs_leave:
     lda $D012
     cmp #251

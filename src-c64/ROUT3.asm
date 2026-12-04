@@ -65,15 +65,6 @@ adscoext:
 RTS
 
 
-event:
-PHP
-CMP #4
-BNE event0
-JMP framev
-event0:
-PLP
-RTS
-
 show_pos:
 LDX position
 INX

@@ -49,22 +49,8 @@ centre=80
 
 maxspeed=150
 
-; RESOLVED (was flagged as ambiguous during the ymin/ymax work - two
-; different usages, only one understood at the time). Traced collme
-; (OBIKES4.asm): "LDA #myy; SEC; SBC obike_y,X" computes a straight
-; |myy - obike_y| distance for a collision threshold - confirming myy
-; ALONE is meant to be on the exact same logical Y-scale as obike_y/
-; ymin/ymax, which are already correctly rescaled for the 200-line
-; layout. So myy itself needs no change. The separate "myy+ytop"
-; usage (BIKES.asm's mvemybik/shwmybik, 3 sites) is a DIFFERENT,
-; display-only computation - the player's own bike sprite is always
-; drawn at a fixed on-screen position near the dashboard, independent
-; of this logical collision-space value - not a second meaning of myy
-; that also needs rescaling, just a separate screen-position constant
-; that happens to be built from the same base value. It's not broken
-; (164, staying safely within the dashboard rows), just not
-; necessarily the ideal pixel position - that's a visual call I can't
-; make without seeing it rendered.
+; myy is on the same logical Y scale as obike_y/ymin/ymax (see collme in
+; OBIKES4.asm). The player's bike is drawn at myy+ytop.
 ; Player's bike base line is myy+ytop = 159, the line just above the
 ; dashboard panel (consoletop): the rear tyre used to run into the panel.
 myy=112
@@ -81,27 +67,9 @@ obikesracing=59  ;\ :REM no. of other bikes in race
 maxstep=5  ;\ :REM max. no of pixels the bike moves up/down, was 3 then 4
 obatstart=4  ;\ :REM no. of other bikes at start line
 
-; REVIEWED: traced through OBIKES.asm/OBIKES3.asm/OBIKES4.asm.
-; obike_y (what ymin/ymax bound) IS compared directly as a literal
-; screen-Y coordinate (e.g. "LDA obike_y,X; CMP #ymin; BCS ...; JMP
-; obike3 ; Off top of screen" in OBIKES.asm, and ymin is used directly
-; as a spawn-Y when a new distant bike is added at the top of the
-; screen) - so these genuinely are framebuffer rows, same category as
-; ybase/ytop. The original's ymin(23) sits 57px ABOVE its own
-; ytop(80) on purpose - real "vanishing point" headroom so distant
-; bikes can appear above where the road itself visually starts, before
-; growing/descending as they approach. That 57px offset doesn't fit
-; the new, much-shorter sky band (only 48px total, rows 0-5) -
-; subtracting it from the new ytop(48) would go negative. Scaled
-; proportionally instead, by the same 200/256 ratio the whole vertical
-; reflow uses (not an arbitrary clamp to 0): ymin 23->18, ymax
-; 162->127 (this lands exactly on the new ybase - the original's ymax
-; was ybase+3, a few px of slack past the road's bottom edge, which
-; this loses, but the real content is "off the bottom of the visible
-; road", still a coherent definition either way).
-; xmin/xmax/xmiddle are untouched: these bound 'xoff' (horizontal bike
-; offset), and the reflow is vertical-only - screen width is still 160
-; either side, so there's nothing here that needs rescaling.
+; ymin/ymax bound obike_y, which is relative to the top of the road (see
+; pantopy above). Scaled from the BBC's 23/162 by 200/256 for the shorter
+; screen. xmin/xmax/xmiddle bound the horizontal offset 'xoff'.
 ymin=18  ;\ :REM min Y value for bike, was 26, was 23 (BBC 256-line)
 ymax=127  ;\ :REM If bike Y>= to this it's out of bounds, was 166, was 162 (BBC 256-line)
 xmin=19  ;\ :REM Min. acceptable xoff at 'ymax'
