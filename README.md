@@ -31,12 +31,24 @@ with the machine-specific parts rewritten:
   in `MUSIC1.asm` and issuing `SOUND` commands at 50 Hz. PAL or NTSC is
   detected at runtime and the tempo is the same on both.
 
-- **Attract tune:** after about a minute idle at the title screen, the
-  Enhanced version's tune plays until the game starts. Its original BBC
+- **Attract sequence,** as in the Enhanced version: title, high scores
+  with a waving flag, a full-screen picture, then a computer-driven demo
+  lap, with its tune throughout and no sound effects. Space starts a game
+  (from the demo, it returns to the title). `ATTRACTDEMO.asm` has the
+  sequence and the driver; `tools/gen_attract_art.py` extracts the picture
+  and flag from the disc.
+- **Attract tune:** as in the Enhanced version, its tune starts with the
+  title screen and plays until the game starts. Its original BBC
   engine and data run unchanged but for their address
   (`tools/relocate_attract.py` moves them to `$E000`); only the sound chip
   is imitated, in `ATTRACTSN.asm`. `make attract-native` is a listening
   test with controls.
+
+- **Colours and memory:** the sky is blue during a game and black
+  otherwise; score and track map are yellow, the road black. The resident
+  program must end below `$8000`. About 4K of bike sprites are copied to
+  `$9000-$9FFF` at startup (`HIGHDATA` segment), and the dashboard panel is
+  stored compressed (`tools/pack_gfx.py`).
 
 `src/DOWN.6502` (the BBC relocating loader) is not needed on the C64.
 
@@ -48,13 +60,18 @@ with the machine-specific parts rewritten:
 - The BBC palette changes partway down the screen
   (`src/MODULE.6502` `framev`/`myirq`) are not ported; check which
   colours are wrong.
-- Review the layout changes made for the 48-line sky: SCORE top left, the
-  minimap lifted 10 lines (bottom clipped by the mountains), start lights
-  right of the map, hit icons squeezed into 3 rows, high-score table 2
-  rows higher.
+- Review the layout changes made for the 48-line sky: SCORE top left,
+  track maps shrunk to fit above the mountains (`map_point` in
+  `MINI.asm`), start lights right of the map, hit icons squeezed into 3
+  rows, high-score table 2 rows higher.
+- The attract picture is 203 lines and 200 are shown, so its frame loses
+  its top and bottom. Check its colours against the original too.
 - The dashboard panel (`O.NEWPANL`) is drawn without its bottom row.
 - Check the three tunes by ear (between tracks, new high score, every
   seventh track).
+- Attract sequence: check by eye and ear, including how fast the demo lap
+  runs with the tune playing.
+- The Enhanced version's loading screens.
 - Attract tune: it sounds "bloopy" around 2:20 (the bridge).
 - Attract tune: check the drums and timing on real hardware.
 
@@ -116,6 +133,7 @@ The BBC disc image loads in any BBC emulator (B-em, BeebEm).
   referenced (KERB/ROFFSET/KERBGRA/END2's bike sprites).
 - `src-c64/SIDMUSIC.asm`, `src-c64/SOUND.asm` - tune player and sound
   driver.
+- `src-c64/ATTRACTDEMO.asm` - the attract sequence.
 - `src-c64/ATTRACTGAME.asm`, `ATTRACTSN.asm`, `ATTRACTTEST.asm` - the
   attract tune in the game, its sound chip imitation, and the listening
   test.

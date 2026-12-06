@@ -1,7 +1,7 @@
 ;
-; The attract tune in the game: it starts when the title screen has been
-; left alone for ATTRACT_AFTER rounds, as the Enhanced disc plays it, and
-; stops when the game starts.
+; The attract tune in the game. As on the Enhanced disc, it starts with
+; the title screen, plays on while the title and high scores alternate, and
+; stops when the game starts. No sound effects are heard meanwhile.
 ;
 ; The engine is built to run at $8000, where the screen is, so a copy moved
 ; to $E000 (tools/relocate_attract.py) is used, in the RAM under the
@@ -14,12 +14,12 @@
 
 BANK          = $E000
 ATTRACT_SAVE  = $C000           ; unchanged copies of what the engine alters
-ATTRACT_AFTER = 3               ; rounds of title and high scores
 STATE_PAGES   = 4               ; its variables are in the first 4 pages ...
 STATE_1       = BANK+$071B      ; ... apart from these self-modified bytes
 STATE_2       = BANK+$0A2A
 STATE_3       = BANK+$0D39
 
+.import __HIGHDATA_LOAD__
 .segment "ATTRACT"
 attract_image:
 .incbin "build/c64/attract_e000.bin"
@@ -27,14 +27,13 @@ attract_image_end:
 ATTRACT_PAGES = >(attract_image_end - attract_image + 255)
 
 .import __ATTRACT_LOAD__
-.assert __ATTRACT_LOAD__ <= $8000, lderror, "program too big: it must end below the screen"
+.assert __HIGHDATA_LOAD__ <= $8000, lderror, "program runs into the screen at $8000"
 
 .segment "DATA"
 
 attract_on:     .byte 0
 attract_time:   .byte 0         ; 50 Hz ticks owed on NTSC
 attract_frames: .byte 0         ; counts frame interrupts
-attract_rounds: .byte 0
 attract_saved:  .res 3
 
 .segment "CODE"
@@ -44,8 +43,9 @@ attract_saved:  .res 3
 attract_load:
     lda $01
     pha
-    lda #$35                    ; RAM at $E000
+    lda #$34                    ; all RAM: $E000, and $C400 up to $DFFF
     sta $01
+    jsr picture_store
     ldx #ATTRACT_PAGES
     ldy #0
 al_copy:
@@ -87,18 +87,12 @@ al_save:
 attract_nmi:
     rti
 
-; attract_title_round: the title screen has gone round once more.
-attract_title_round:
-    lda attract_on
-    bne atr_done
-    inc attract_rounds
-    lda attract_rounds
-    cmp #ATTRACT_AFTER
-    bcs attract_start
-atr_done:
-    rts
-
+; attract_start: play the tune, from the beginning if it was stopped.
 attract_start:
+    lda attract_on
+    beq as_begin
+    rts
+as_begin:
     php
     sei
     lda $01
@@ -128,10 +122,8 @@ as_restore:
     plp
     rts
 
-; attract_stop: silence, and start counting rounds again.
+; attract_stop: silence the tune, if it is playing.
 attract_stop:
-    lda #0
-    sta attract_rounds
     lda attract_on
     beq ast_done
     lda #0
@@ -179,3 +171,25 @@ ati_wait:
     rts
 
 .include "ATTRACTSN.asm"
+
+.segment "CODE"
+
+.import __HIGHDATA_RUN__, __HIGHDATA_SIZE__
+.assert __HIGHDATA_LOAD__ + __HIGHDATA_SIZE__ <= $9000, lderror, "HIGHDATA would be copied onto itself"
+
+; highdata_load: copy HIGHDATA (whole pages) to where it runs. After
+; attract_load, whose own source may be up there.
+highdata_load:
+    ldx #>(__HIGHDATA_SIZE__ + 255)
+    ldy #0
+hd_from:
+    lda __HIGHDATA_LOAD__,y
+hd_to:
+    sta __HIGHDATA_RUN__,y
+    iny
+    bne hd_from
+    inc hd_from+2
+    inc hd_to+2
+    dex
+    bne hd_from
+    rts

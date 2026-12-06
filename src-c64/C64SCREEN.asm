@@ -100,6 +100,14 @@ c64_screen_init:
     jsr csi_fill_screen
     lda #$01            ; white, pixel3
     jsr csi_fill_colour
+    ; the top of the screen (score, track map, lights, flag): yellow, as
+    ; the BBC's palette has it above the horizon
+    lda #7
+    ldx #5*40
+csi_top:
+    sta CLR_BASE-1,x
+    dex
+    bne csi_top
     rts
 
 ; Clears exactly the bitmap's own 8000 bytes (320*25) from BITMAP_BASE
@@ -393,32 +401,15 @@ dh_score:
     dex
     bpl dh_score
 
-    lda #<panel_gra
-    sta temp1
-    lda #>panel_gra
-    sta temp1+1
+    lda #<panel_packed
+    sta ad_src
+    lda #>panel_packed
+    sta ad_src+1
     lda #<(BITMAP_BASE+20*320)
-    sta temp2
+    sta ad_dst
     lda #>(BITMAP_BASE+20*320)
-    sta temp2+1
-    ldx #6                  ; 5 rows = 1600 bytes = 6 pages + 64
-    ldy #0
-dh_page:
-    lda (temp1),y
-    sta (temp2),y
-    iny
-    bne dh_page
-    inc temp1+1
-    inc temp2+1
-    dex
-    bne dh_page
-dh_tail:
-    lda (temp1),y
-    sta (temp2),y
-    iny
-    cpy #64
-    bne dh_tail
-    rts
+    sta ad_dst+1
+    jmp unpack
 
 ; bbc_to_c64: A:X = hi:lo of a BBC MODE 5 screen address ($5800-$7FFF)
 ; in, A:X = the matching C64 bitmap address out. Text rows 0-19 keep
@@ -492,7 +483,7 @@ TOP_SPLIT_LINE_PAL  = 51
 TOP_SPLIT_LINE_NTSC = 51
 
 SKY_COLOUR  = 6              ; blue
-ROAD_COLOUR = 11              ; dark grey: the road and everything below it
+ROAD_COLOUR = 0               ; black: the road and everything below it
 
 .segment "DATA"
 
@@ -518,7 +509,7 @@ road_line:
 .byte 0
 road_wait:
 .byte 0
-SPLIT_LEAD = 3
+SPLIT_LEAD = 8                  ; room for code that has interrupts off
 .segment "CODE"
 
 ; setup_sky_split: installs the raster IRQ described above. Call once,
@@ -548,7 +539,7 @@ sss_picked:
 
     lda #0
     sta split_state
-    lda #SKY_COLOUR
+    lda split_sky
     sta VIC_BG_CLR0
 
     clc
@@ -577,6 +568,11 @@ sss_picked:
     sta VIC_IRQ
     rts
 
+.segment "DATA"
+split_sky:  .byte 0            ; black until a game starts
+split_road: .byte ROAD_COLOUR
+.segment "CODE"
+
 irq_sky_split:
     pha
     txa
@@ -603,12 +599,13 @@ iss_to_road:
 iss_wait:
     lda VIC_RASTER
     cmp road_wait
-    bne iss_wait
+    bcc iss_wait                ; "or later": waiting for the exact line
+                                ; cost a whole frame if we were late
     ldx #8
 iss_delay:
     dex
     bne iss_delay               ; 41 cycles in all
-    lda #ROAD_COLOUR
+    lda split_road
     sta VIC_BG_CLR0
     lda top_split_line          ; next IRQ: top of the frame, in the border
     sec
@@ -621,7 +618,7 @@ iss_delay:
     jmp iss_done
 
 iss_to_sky:
-    lda #SKY_COLOUR
+    lda split_sky
     sta VIC_BG_CLR0
     lda road_line
     sec

@@ -232,7 +232,7 @@ rk_other:
     sta $DC00
     lda $DC01
     and #$04
-    sta drums_only              ; 0 while held
+    sta tones_on                ; 0 while held
     
     ; R, F, B act once per press
     ldx #2

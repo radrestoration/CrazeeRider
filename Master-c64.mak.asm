@@ -12,6 +12,7 @@
 ;;                           colour split IRQ
 ;;  - src-c64/c64_stubs.asm  the few OS calls the game relies on: INKEY
 ;;                           (keyboard + joystick), vsync, name entry.
+;;  - src-c64/ATTRACT*.asm   the Enhanced version's attract sequence and tune
 ;;  - src-c64/SOUND.asm      sound effects: OSWORD 7 and the BBC
 ;;                           envelopes on SID
 ;;
@@ -33,6 +34,7 @@
     sei
 
     jsr attract_load            ; before the screen overwrites its copy
+    jsr highdata_load
 
     ; The BBC loader (DOWN.6502 "killzp") zeroes zero page before the
     ; game starts, and the game relies on it: stale bike pointers/sizes
@@ -64,6 +66,7 @@ clr_zp2:
 .include "src-c64/SIDMUSIC.asm"
 .include "src-c64/SOUND.asm"
 .include "src-c64/ATTRACTGAME.asm"
+.include "src-c64/ATTRACTDEMO.asm"
 .include "src-c64/C64SCREEN.asm"
 
 .include "src-c64/MODULE.asm"

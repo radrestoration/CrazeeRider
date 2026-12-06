@@ -82,6 +82,7 @@ ik_down:
 ; it, then waits for the next arrival. Polls the VIC itself so it needs
 ; no IRQ cooperation.
 ob_vsync:
+    jsr attract_flag_step       ; the title's waving flag
     pha
     ; the attract tune's interrupt can run over the line waited for below,
     ; so while it plays, wait for the next frame interrupt instead

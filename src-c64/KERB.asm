@@ -46,11 +46,11 @@ charset:
 
 ; Static HUD graphics the BBC loader put straight on screen: the SCORE
 ; label (80 bytes each for bitmap rows 0 and 1) and the dashboard panel
-; (6 rows - only the top 5 fit the C64's 40-line dashboard).
+; (compressed; only its top 5 rows fit the C64's 40-line dashboard).
 score_gra:
 .incbin "object-c64/O.SCORE"
-panel_gra:
-.incbin "object-c64/O.NEWPANL"
+panel_packed:
+.incbin "build/c64/panel_pack.bin"
 
 ;\ ]
 ;\ PRINT"Kerb etc.  from &";~B%;" to &";~P%-1;" (";P%-B%;")"

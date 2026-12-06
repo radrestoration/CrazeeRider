@@ -23,6 +23,8 @@ JMP dispheader
 ; -----------------------------
 
 newgame:
+LDA #SKY_COLOUR  ; C64: blue sky while playing, black otherwise
+STA split_sky
 LDA jmpstart
 STA current_track
 JSR trktens_units  ; calc new 10s 1s for start track number as text chars.
@@ -134,10 +136,17 @@ BEQ ncoln  ; No speed change due to collision
 JSR contr9  ; Display new speed
 ncoln:
 ; LDX #&9F JSR check_key BEQ endlop Skip track (TAB key)
+LDA demo_on
+BEQ nodemo
+JSR spcts0
+BEQ demstop
+nodemo:
 LDX #$8F
 JSR check_key
 BEQ pesc
 JMP again
+demstop:
+JMP demo_end
 
 pesc:
 LDA #$E0
@@ -147,6 +156,10 @@ JMP pescap
 ; End of the main loop --------------------------
 
 endlop:
+LDA demo_on
+BEQ endrace
+JMP demo_end
+endrace:
 LDY #50
 JSR frame_delay  ; delay
 LDA #obikesracing
@@ -260,19 +273,25 @@ JSR delspc  ; Wait 120 frames OR until space pressed
 JSR clstop
 
 pescap:
+LDA demo_on
+BNE demstop2
 LDA current_track
 CMP highlevel
 BCC ntgrtr
 STA highlevel
 
 ntgrtr:
-JSR dispchq  ; Display chqrd flag
+JMP ntgrt2
+demstop2:
+JMP demo_end
+ntgrt2:
+JSR attract_screen  ; C64: redraw it all, or bits of bikes are left behind
 
 JSR flush  ; FX 15,0 when escape is pressed or when you don't qualify
 JSR hig  ; See if new hi, process if it is.
 
 dispheader:
-JSR attract_stop  ; C64: count idle rounds from here
+JSR attract_start  ; C64: as the Enhanced version, the tune starts here
 LDA #0
 STA jmpstart
 STA grahold
@@ -298,6 +317,8 @@ JSR spctstloop
 BNE waitspc
 
 waitspc2:
+LDA #0
+STA flag_on
 JSR attract_stop  ; C64: attract tune off, the game is starting
 LDX #$3F
 LDA #0
@@ -313,6 +334,7 @@ JMP newgame
 
 waitspc0:
 JSR clstop
+JSR attract_flag_show  ; C64: the Enhanced version's waving flag
 LDA #2
 STA pst_up  ; C64: the title sits 2 lines higher, clear of the first score row
 LDY #18
@@ -320,16 +342,51 @@ JSR pstring  ; TODAYS BEST SCORE
 LDA #0
 STA pst_up
 JSR phi
-LDA #50
+LDA #20  ; C64: 4 seconds, as the Enhanced version
 STA temp2
 waitspc1:
 JSR spctstloop
 BEQ waitspc2
 DEC temp2
 BNE waitspc1
-JSR clstop
-JSR attract_title_round  ; C64: attract tune after a while
-JMP disphe0
+
+; C64: the Enhanced version goes on to a picture, then a demo race
+LDA #0
+STA flag_on
+JSR attract_picture
+PHP
+JSR attract_screen
+PLP
+BEQ waitspc2  ; space: start a game
+
+JSR rand
+AND #3
+STA current_track
+JSR trktens_units
+JSR hard_reset
+JSR show_score
+LDX #$3F
+LDA #0
+demflg:
+STA FLAG_BASE,X
+STA FLAG_BASE+$140,X
+STA FLAG_BASE+$280,X
+STA FLAG_BASE+$3C0,X
+DEX
+BPL demflg
+LDA #1
+STA demo_on
+JMP nxt_circuit
+
+; C64: the demo race is over, or was stopped with space
+demo_end:
+LDA #0
+STA demo_on
+demrel:
+JSR spcts0
+BEQ demrel  ; or the title would take it as "start"
+JSR attract_screen
+JMP dispheader
 
 spctstloop:
 LDY #10

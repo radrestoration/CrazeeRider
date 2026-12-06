@@ -59,7 +59,7 @@ an_smooth:    .byte 1           ; keys 1/2
                                 ; an_high and an_low must follow
 an_high:      .byte 1           ; keys 3-6 (1 = the BBC's pitch)
 an_low:       .byte 0           ; keys Q W E T
-drums_only:   .byte 0
+tones_on:     .byte $FF         ; 0 mutes the tones (test: D held)
 drum_att:     .byte 15          ; last tick's, to spot a new hit
 drum_age:     .byte 0           ; ticks since it
 filter_route: .byte 0
@@ -242,7 +242,7 @@ sr_loop:
     beq sr_noise
     ldy sn_att,x
     lda level_table,y
-    ldy drums_only
+    ldy tones_on
     bne sr_heard
     lda #0
 sr_heard:

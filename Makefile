@@ -18,6 +18,9 @@ C64 := build/c64
 BBC_SSD   := $(BBC)/CrazeeRiderBBC.ssd
 C64_PRG   := $(C64)/CrazeeRider-c64.PRG
 ATTRACT_BIN := $(C64)/attract_e000.bin
+ART_PIC     := $(C64)/attract_pic.bin
+ART_FLAG    := $(C64)/attract_flag.bin
+PANEL_PACK  := $(C64)/panel_pack.bin
 NATIVE_PRG := $(C64)/AttractNative-c64.PRG
 
 C64_DEPS := $(wildcard src-c64/*.asm src-c64/*.inc object/O.* object-c64/O.*) \
@@ -59,7 +62,16 @@ $(ATTRACT_BIN): tools/relocate_attract.py disasm/tools/cpu6502.py \
                 disasm/enhanced/raw/36_MCRsr6 | $(C64)
 	python3 tools/relocate_attract.py $@
 
-$(C64_PRG): $(ATTRACT_BIN)
+# The attract picture and flag frames, from the Enhanced disc.
+$(ART_PIC) $(ART_FLAG) &: tools/gen_attract_art.py tools/bbc_gfx_to_c64.py \
+                tools/mos6502.py disasm/enhanced/raw/36_MCRsr5 | $(C64)
+	python3 tools/gen_attract_art.py $(ART_PIC) $(ART_FLAG)
+
+# The dashboard panel: the 5 rows of it that fit.
+$(PANEL_PACK): object-c64/O.NEWPANL tools/pack_gfx.py tools/gen_attract_art.py | $(C64)
+	python3 tools/pack_gfx.py $< 1600 $@
+
+$(C64_PRG): $(ATTRACT_BIN) $(ART_PIC) $(ART_FLAG) $(PANEL_PACK)
 $(eval $(call c64_program,$(C64_PRG),Master-c64.mak.asm,crazeerider-c64.cfg))
 $(eval $(call c64_program,$(NATIVE_PRG),AttractNative-test-c64.mak.asm,crazeerider-c64.cfg))
 

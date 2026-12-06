@@ -76,6 +76,13 @@ STA mingradder  ; Subtract grad const from grad adder
 BCS miad
 BCC miad1
 
+.segment "DATA"
+plot_x:  .byte 0
+plot_y:  .byte 0
+map_mul: .byte 0
+map_val: .byte 0
+.segment "CODE"
+
 dmap:
 JSR strxy
 LDA #0
@@ -134,12 +141,13 @@ JMP minadd
 pltmin:
 STA indself
 STX temp
-LDX curx
-LDY cury
+JSR map_point  ; C64: shrunk to fit our shorter sky
+LDX plot_x
+LDY plot_y
 JSR xycalc
 STA temp1+1
 STX temp1
-LDA curx
+LDA plot_x
 AND #3
 ORA temp
 TAX
@@ -170,6 +178,71 @@ pltm3:
 DEX
 BNE pltm0
 RTS
+
+; C64: the BBC's maps are up to 62 lines tall and there are 40 above our
+; mountains. Each point is moved to
+;   y = top + (cury - min) * scale,  x = MAP_CX + (curx - MAP_CX) * scale
+; with scale in 256ths (0 = full size), per track. map_min is the least
+; cury of the track's map; the tables were measured from the track data.
+map_point:
+JSR getrkoff
+LDA map_scale,X
+STA map_mul
+LDA cury
+SEC
+SBC map_min,X
+JSR map_scaled
+CLC
+ADC map_top,X
+STA plot_y
+LDA curx
+SEC
+SBC #MAP_CX
+BCS map_right
+EOR #$FF
+ADC #1  ; C=0
+JSR map_scaled
+EOR #$FF
+SEC
+ADC #MAP_CX
+STA plot_x
+RTS
+map_right:
+JSR map_scaled
+CLC
+ADC #MAP_CX
+STA plot_x
+RTS
+
+; A = A * map_mul / 256 (A itself if map_mul is 0). Preserves X.
+map_scaled:
+LDY map_mul
+BEQ map_done
+STA map_val
+LDA #0
+LDY #8
+map_bit:
+LSR map_val
+BCC map_noadd
+CLC
+ADC map_mul
+map_noadd:
+ROR A
+DEY
+BNE map_bit
+map_done:
+RTS
+
+MAP_CX = 86
+
+; Le Mans, Anderstorp, Paul Ricard, Brands Hatch, Misano, Silverstone,
+; Nurburgring
+map_scale:
+.byte 184,230,0,180,180,158,0
+map_min:
+.byte 4,9,5,0,4,<-3,6
+map_top:
+.byte 3,3,5,3,3,3,3
 
 ; C64 multicolor equivalents of the BBC's interleaved pixel masks
 ; ($88,$44,$22,$11 = colour 3; $80,$40,$20,$10 = colour 2).

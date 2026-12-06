@@ -15,6 +15,10 @@ GLOBAL {
 #   so the attenuation data is real.
 # - Both noise settings the tune sounds are white noise: the second byte
 #   of each pair written to the chip replaces the first.
+# - The tune does not wait for a "scene counter": $05F4 is the finishing
+#   position. MCRider calls $111E (start the tune) as it draws the title
+#   screen, clears the flag at $111D when the game starts, and drops all
+#   SOUND commands while that flag is set.
 # - The tools and SID player named below that depend on those readings
 #   have been removed (see git history). The C64 now runs this engine
 #   itself: src-c64/ATTRACTSN.asm, tools/relocate_attract.py.

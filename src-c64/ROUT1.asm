@@ -112,6 +112,11 @@ DEC medisabled2
 RTS
 
 cancon0:
+LDA demo_on  ; C64: the computer drives the demo race
+BEQ cankeys
+JSR demo_drive
+JMP contrest
+cankeys:
 
 BIT fjoy
 BMI rxjoy

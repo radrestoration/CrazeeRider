@@ -130,6 +130,13 @@ sound_osword:
     tya
     pha
 
+    ; as the Enhanced version, no effects (such as the title screen's
+    ; revs) while the attract tune has the voices
+    lda attract_on
+    beq so_wanted
+    jmp so_done
+so_wanted:
+
     ldy #0
     lda (sfx_ptr),y
     and #3
