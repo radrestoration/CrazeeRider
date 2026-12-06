@@ -124,8 +124,10 @@ LDA myspeed
 BEQ endlop
 aga0:
 JSR calc_track
+JSR bikes_pre_road  ; C64: bikes at the road's edge off while it is rewritten
 JSR update_road
 JSR mount_repair  ; hide road row 0 (on the mountains' last line) again
+JSR bikes_post_road  ; ... and back
 JSR process_signs
 JSR mybike  ;  Leave if ok
 JSR sndrevs

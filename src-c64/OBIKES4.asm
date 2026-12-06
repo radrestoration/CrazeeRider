@@ -81,6 +81,7 @@ bnewinf0:
 TYA
 JSR calcrealx
 TAX  ; real screen X
+STX nb_x  ; C64: for bikes_pre_road (OBIKES5.asm)
 LDA temp  ; see 'calcrealx'
 CLC
 ADC #ytop
@@ -91,6 +92,12 @@ STX temp3
 LDY curr_id
 STX obike_scrlo,Y
 STA obike_scrhi,Y
+LDA nb_x  ; C64: first cell and bottom road line, for bikes_pre_road
+LSR A
+LSR A
+STA obike_c0,Y
+LDA temp
+STA obike_xb,Y
 
 LDX curr_id
 LDA temp+2

@@ -80,6 +80,7 @@ clr_zp2:
 .include "src-c64/OBIKES2.asm"
 .include "src-c64/OBIKES3.asm"
 .include "src-c64/OBIKES4.asm"
+.include "src-c64/OBIKES5.asm"
 .include "src-c64/ROUT1.asm"
 .include "src-c64/ROUT2.asm"
 .include "src-c64/ROUT3.asm"
