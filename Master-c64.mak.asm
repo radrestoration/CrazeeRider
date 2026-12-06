@@ -33,6 +33,9 @@
     ; Code execution starts cleanly right here at address $080D
     sei
 
+    lda #$0B                    ; screen off: the loading picture is about to be written over
+    sta VIC_CTRL1               ; (c64_screen_init turns it on again)
+
     jsr attract_load            ; before the screen overwrites its copy
     jsr highdata_load
 

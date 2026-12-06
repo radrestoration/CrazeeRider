@@ -10,7 +10,8 @@ the cell layout; only the pixel bits are repacked (bbc_gfx_to_c64.py).
 
 Usage: gen_attract_art.py PICTURE_OUT FLAG_OUT
 
-PICTURE_OUT: 200 of the picture's lines as a C64 bitmap, compressed:
+PICTURE_OUT: 200 of the picture's lines as a C64 bitmap, with a white
+line top and bottom, compressed:
   n < 128: n+1 literal bytes follow
   n >= 128: copy (n & 127) + 3 bytes from the offset (2 bytes) back
   $FF $00 $00: end
@@ -110,7 +111,13 @@ def main():
                 bitmap.append(mem[SCREEN + (y // 8) * 320 + col * 8 + (y & 7)])
     if sum(1 for b in bitmap if b) < 4000:
         sys.exit("the picture was not drawn")
-    bitmap = convert_bytes(bytes(bitmap))
+    bitmap = bytearray(convert_bytes(bytes(bitmap)))
+    # 200 lines of the original's 203 fit: a white line (pixel 1) at the
+    # top and bottom stands in for the frame that is lost.
+    for col in range(40):
+        bitmap[col * 8] = 0x55
+        bitmap[(24 * 40 + col) * 8 + 7] = 0x55
+    bitmap = bytes(bitmap)
     packed = compress(bitmap)
     assert expand(packed) == bitmap
 

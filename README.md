@@ -6,8 +6,9 @@ here unchanged, alongside a C64 port of it.
 ## C64 status
 
 Work in progress. The real game flow (`exec` in `INIT.asm`: title pages,
-race loop, track end, high scores) is wired in and builds; it has not been
-fully play-tested.
+race loop, track end, high scores) is wired in and builds. It has been played
+through headlessly (a lap, qualifying, the password pages, high-score name
+entry, pause, escape, the attract cycle) but only partly on real hardware.
 
 The game logic in `src-c64/` is a mechanical beebasm -> ca65 translation of
 `src/*.6502` (`tools/beebasm2ca65.py`, plus hand fixes noted in the files),
@@ -37,6 +38,10 @@ with the machine-specific parts rewritten:
   (from the demo, it returns to the title). `ATTRACTDEMO.asm` has the
   sequence and the driver; `tools/gen_attract_art.py` extracts the picture
   and flag from the disc.
+- **Loading screen:** `intro/intro.asm` is a small program of its own that
+  shows the attract picture, then loads the game from the disk
+  (`make d64`; `LOAD"*",8,1`). The picture is the one the attract sequence
+  uses, with a white line at its top and bottom.
 - **Attract tune:** as in the Enhanced version, its tune starts with the
   title screen and plays until the game starts. Its original BBC
   engine and data run unchanged but for their address
@@ -54,7 +59,7 @@ with the machine-specific parts rewritten:
 
 ## C64 to-do
 
-- Play-test the whole game flow: race, track end, high scores, name entry.
+- Play-test the whole game flow on real hardware.
 - Check the sound effects by ear (engine, skid, passing, crash, bonus,
   start lights, finish line).
 - The BBC palette changes partway down the screen
@@ -65,14 +70,13 @@ with the machine-specific parts rewritten:
   `MINI.asm`), start lights right of the map, hit icons squeezed into 3
   rows, high-score table 2 rows higher.
 - The attract picture is 203 lines and 200 are shown, so its frame loses
-  its top and bottom. Check its colours against the original too.
+  its top and bottom; a white line is drawn at each edge instead.
 - The dashboard panel (`O.NEWPANL`) is drawn without its bottom row.
 - Check the three tunes by ear (between tracks, new high score, every
   seventh track).
 - Attract sequence: check by eye and ear, including how fast the demo lap
   runs with the tune playing.
-- The Enhanced version's loading screens.
-- Attract tune: it sounds "bloopy" around 2:20 (the bridge).
+- The Enhanced version's other loading screens (if it has any).
 - Attract tune: check the drums and timing on real hardware.
 
 ## Controls
@@ -103,7 +107,7 @@ Additions for the C64 (extra ways to do the same things, listed in
 ## Build
 
 ```
-make          # both versions
+make          # BBC disc, C64 PRG and disk
 make bbc      # build/bbc/CrazeeRiderBBC.ssd
 make c64      # build/c64/CrazeeRider-c64.PRG
 make help     # all targets, including the attract tune listening test
@@ -112,12 +116,17 @@ make clean    # remove build output
 
 The BBC build needs [beebasm](https://github.com/stardot/beebasm) (the
 snap build can only see files under your home directory). The C64 build
-needs cc65; set `CC65=` if it isn't at `/home/peter/retro/emulators/cc65`.
+needs cc65. Tool locations (cc65, beebasm, VICE, b-em) go in `tools.cfg`
+(copy `tools.cfg.tmpl`; not checked in); anything unset is run by name from
+your PATH.
 
 ## Run
 
 ```
-make run      # C64 version in VICE x64sc
+make d64      # build/c64/CrazeeRider-c64.d64: loading screen + game
+make run      # the disk in VICE x64sc, loading screen first
+make run-prg  # the game PRG alone, no loading screen
+make run-bbc  # BBC Master disc in b-em, autobooting
 ```
 
 The BBC disc image loads in any BBC emulator (B-em, BeebEm).
@@ -129,6 +138,7 @@ The BBC disc image loads in any BBC emulator (B-em, BeebEm).
   [CrazeeRiderBBC](https://github.com/pnaulls/CrazeeRiderBBC) (see
   [README-BBC.md](README-BBC.md); `original_image/` is its disc dump).
 - `src-c64/*.asm` - the C64 port's ca65 source.
+- `intro/` - the C64 loading screen program.
 - `object/O.*` - BBC graphics/data binaries, `.incbin`'d unchanged where
   referenced (KERB/ROFFSET/KERBGRA/END2's bike sprites).
 - `src-c64/SIDMUSIC.asm`, `src-c64/SOUND.asm` - tune player and sound

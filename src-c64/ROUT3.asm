@@ -88,9 +88,11 @@ JMP pdigit2
 ; bytes - $98 for the map alone, $E0 to include the flag as well), then
 ; wipes the road/mountain/gap rows (5-19) a line at a time.
 clsrows:
+LDX #30  ; wipe speed: delay per cell (escape uses 13: half the time)
 LDA #$98
 clsrow_a:
 STA temp1
+STX wipe_rate
 LDA #<(BITMAP_BASE+$60)
 STA clsmap+1
 LDA #>(BITMAP_BASE+$60)
@@ -136,7 +138,7 @@ TAY
 BCC clsro1
 INC temp3+1
 clsro1:
-LDA #30
+LDA wipe_rate
 STA temp2+1
 clsrdel:
 DEC temp2+1
@@ -276,3 +278,8 @@ JMP osbyte
 ;\ PRINT"Routine 3  from &";~B%;" to &";~P%-1;" (";P%-B%;")"
 ;\ PAGE=PG%
 ;\ RETURN
+
+.pushseg
+.segment "DATA"
+wipe_rate: .byte 30
+.popseg

@@ -26,6 +26,15 @@ FLAG_COL      = 32              ; the waving flag: 3 rows of 6 cells
 FLAG_FRAMES   = 4
 FLAG_RATE     = 4               ; video frames per flag frame
 FLAG_SIZE     = 3*48
+; The high score table (HIGH.asm, phi) flashes with the flag, as in the
+; Enhanced version: the first entry green <-> off, the others white <->
+; red, changing every flag frame. Only the cells' colours change: the
+; first entry's green is pixel 2 (screen RAM, low nibble), the others'
+; white is pixel 3 (colour RAM).
+FLASH_COL     = 1
+FLASH_COLS    = 32
+FLASH_ROW     = 8               ; the first entry; the others every 2 rows
+FLASH_ENTRIES = 6
 
 .zeropage
 
@@ -63,6 +72,7 @@ demo_on:        .byte 0         ; the computer is racing
 flag_on:        .byte 0
 flag_wait:      .byte 0
 flag_frame:     .byte 0
+flash_phase:    .byte 0         ; 0 as drawn, 1 changed
 pic_count:      .byte 0
 ; the computer driver (the Enhanced version's $062F-$0631)
 dodge_time:     .byte 0
@@ -246,7 +256,35 @@ fs_clear:
     lda #1
     sta flag_wait
     sta flag_on
+    sta flash_phase             ; the first step changes it to "as drawn"
     rts
+
+; flag_stop: the flag and the table's flashing stop, the table back to its
+; normal colours.
+flag_stop:
+    lda #0
+    sta flag_on
+    sta flash_phase
+; flash_apply: put the table's cell colours as flash_phase says.
+flash_apply:
+    ldx flash_phase
+    lda flash_scr,x
+    ldy #FLASH_COLS-1
+fa_first:
+    sta SCN_BASE+FLASH_ROW*40+FLASH_COL,y
+    dey
+    bpl fa_first
+    lda flash_clr,x
+    .repeat FLASH_ENTRIES-1, I
+    ldy #FLASH_COLS-1
+:   sta CLR_BASE+(FLASH_ROW+2+2*I)*40+FLASH_COL,y
+    dey
+    bpl :-
+    .endrep
+    rts
+
+flash_scr: .byte $25, $20       ; red/green as c64_screen_init, green off
+flash_clr: .byte 1, 2           ; white, red
 
 ; attract_flag_step: called at each frame wait. Preserves everything.
 attract_flag_step:
@@ -262,6 +300,10 @@ attract_flag_step:
     pha
     tya
     pha
+    lda flash_phase
+    eor #1
+    sta flash_phase
+    jsr flash_apply
     ldx flag_frame
     lda flag_lo,x
     sta ad_src

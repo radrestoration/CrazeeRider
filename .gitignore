@@ -12,3 +12,6 @@ __pycache__/
 *.wav
 /disasm/--list/
 /disasm/enhanced/tune_timeline.json
+
+# local tool paths
+tools.cfg

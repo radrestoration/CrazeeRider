@@ -587,6 +587,12 @@ irq_sky_split:
     bne iss_to_sky
 
 iss_to_road:
+    ; Already that colour (the title and attract screens have a black
+    ; sky): no write, which would only flash the grey dot.
+    lda split_road
+    eor VIC_BG_CLR0
+    and #$0F
+    beq iss_road_rest
     ; The $D021 write must not happen while the beam is drawing
     ; background pixels: on many VIC-II revisions a colour-register write
     ; flashes a one-pixel light-grey dot at the write cycle (the "grey
@@ -607,6 +613,7 @@ iss_delay:
     bne iss_delay               ; 41 cycles in all
     lda split_road
     sta VIC_BG_CLR0
+iss_road_rest:
     lda top_split_line          ; next IRQ: top of the frame, in the border
     sec
     sbc #10
@@ -619,7 +626,12 @@ iss_delay:
 
 iss_to_sky:
     lda split_sky
+    eor VIC_BG_CLR0
+    and #$0F
+    beq iss_sky_arm             ; already that colour: no write, no grey dot
+    lda split_sky
     sta VIC_BG_CLR0
+iss_sky_arm:
     lda road_line
     sec
     sbc #SPLIT_LEAD

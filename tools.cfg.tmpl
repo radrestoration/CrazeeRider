@@ -1,0 +1,28 @@
+# External tools for the Crazee Rider build.
+#
+# Copy this file to tools.cfg (not checked in) and set what you need.
+# Without tools.cfg - or for anything left unset - each tool is run by
+# its plain name from your PATH.
+#
+# One NAME=value a line, no spaces around '=': the Makefile includes this
+# file, so use absolute paths, or ~/ at the start.
+
+# cc65 (ca65, ld65 and c64.lib). CC65_HOME is cc65's own variable; CA65
+# and LD65 default to its bin/. An installed cc65 needs none of these.
+#CC65_HOME=~/c64/cc65
+#CA65=ca65
+#LD65=ld65
+
+# beebasm (BBC build)
+#BEEBASM=beebasm
+
+# VICE: x64sc runs it (make run), c1541 builds the disk (make d64)
+#X64SC=x64sc
+#C1541=c1541
+
+# b-em (make run-bbc). BEM_DIR: run it from this directory (where its
+# roms/ are), e.g. BEM_DIR=~/bbc/b-em with BEM=./b-em
+#BEM=b-em
+#BEM_DIR=
+
+#PYTHON=python3

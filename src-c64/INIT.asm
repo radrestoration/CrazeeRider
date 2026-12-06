@@ -149,6 +149,7 @@ demstop:
 JMP demo_end
 
 pesc:
+LDX #13  ; C64: the escape wipe takes half the time of the end-of-race one
 LDA #$E0
 JSR clsrow_a  ; Clear flags as well !!
 JMP pescap
@@ -317,8 +318,7 @@ JSR spctstloop
 BNE waitspc
 
 waitspc2:
-LDA #0
-STA flag_on
+JSR flag_stop
 JSR attract_stop  ; C64: attract tune off, the game is starting
 LDX #$3F
 LDA #0
@@ -351,8 +351,7 @@ DEC temp2
 BNE waitspc1
 
 ; C64: the Enhanced version goes on to a picture, then a demo race
-LDA #0
-STA flag_on
+JSR flag_stop
 JSR attract_picture
 PHP
 JSR attract_screen
@@ -374,6 +373,8 @@ STA FLAG_BASE+$280,X
 STA FLAG_BASE+$3C0,X
 DEX
 BPL demflg
+LDA #SKY_COLOUR  ; C64: the demo race has the blue sky too
+STA split_sky
 LDA #1
 STA demo_on
 JMP nxt_circuit
