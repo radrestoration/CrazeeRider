@@ -203,6 +203,8 @@ strptab:
 .word (txhsline) & $FFFF  ; In 'HIGH'
 .word (txent) & $FFFF  ; In 'HIGH'
 .word (pwrd3) & $FFFF
+.word (port1) & $FFFF  ; C64 port credit, two lines
+.word (port2) & $FFFF
 
 gamename:
 .word ($6118) & $FFFF
@@ -214,6 +216,18 @@ myname:
 .word ($6380) & $FFFF
 .byte <($80)
 .byte $22,$39,$00,$2B,$25,$36,$29,$2E,$00,$25,$24,$37,$21,$32,$24,$33
+.byte <($FF)
+
+port1:
+.word ($661B) & $FFFF
+.byte <($80)
+.byte $23,$16,$14,$00,$30,$2F,$32,$34,$00,$22,$39
+.byte <($FF)
+
+port2:
+.word ($6743) & $FFFF
+.byte <($80)
+.byte $32,$21,$24,$00,$32,$25,$33,$34,$2F,$32,$21,$34,$29,$2F,$2E
 .byte <($FF)
 
 superior:

@@ -124,10 +124,10 @@ LDA myspeed
 BEQ endlop
 aga0:
 JSR calc_track
-JSR bikes_pre_road  ; C64: bikes at the road's edge off while it is rewritten
+JSR bikes_pre_road  ; C64: copy the cells of bikes at the road's edge ...
 JSR update_road
 JSR mount_repair  ; hide road row 0 (on the mountains' last line) again
-JSR bikes_post_road  ; ... and back
+JSR bikes_post_road  ; ... and put back what update_road wiped
 JSR process_signs
 JSR mybike  ;  Leave if ok
 JSR sndrevs
@@ -302,6 +302,14 @@ disphe0:
 LDY #0
 JSR pstring  ; CRAZEE RIDER etc.
 LDY #2
+JSR pstring
+LDA #3
+STA pst_up  ; C64 port credit under the author's name, 3 lines up, rows 2 and 3 below
+LDY #38
+JSR pstring
+LDA #1
+STA pst_up  ; second line 2 pixels lower, so the two lines aren't touching
+LDY #40
 JSR pstring
 LDY #4
 LDA #4
