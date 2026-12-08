@@ -154,11 +154,17 @@ adc_low:
 ; unshifted PETSCII key table in KERNAL ROM ($EB81, indexed
 ; column*8+row) does the matrix -> character translation. DEL ($14)
 ; becomes the BBC's $7F; carry is always clear (no ESCAPE).
+; Joystick fire counts as RETURN, or a joystick player could never leave
+; the name entry.
 osrdch:
 osr_release:
     jsr key_scan
     bpl osr_release
+    jsr joy_fire
+    bne osr_release
 osr_press:
+    jsr joy_fire
+    bne osr_fire
     jsr key_scan
     bmi osr_press
     tax
@@ -170,6 +176,19 @@ osr_press:
     lda #$7F
 osr_done:
     clc
+    rts
+osr_fire:
+    lda #$0D
+    clc
+    rts
+
+; joy_fire: Z clear if fire (port 2) is down.
+joy_fire:
+    lda #$FF
+    sta $DC00
+    lda $DC00
+    and #$10
+    eor #$10
     rts
 
 ; key_scan: A = matrix index (column*8+row, 0-63) of the first key

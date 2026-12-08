@@ -352,7 +352,7 @@ JSR pstring  ; TODAYS BEST SCORE
 LDA #0
 STA pst_up
 JSR phi
-LDA #20  ; C64: 4 seconds, as the Enhanced version
+LDA #45  ; C64: x10 frames: 7.5 s NTSC, 9 s PAL
 STA temp2
 waitspc1:
 JSR spctstloop

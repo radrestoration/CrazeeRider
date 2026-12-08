@@ -26,9 +26,9 @@ FLAG_COL      = 32              ; the waving flag: 3 rows of 6 cells
 FLAG_FRAMES   = 4
 FLAG_RATE     = 4               ; video frames per flag frame
 FLAG_SIZE     = 3*48
-; The high score table (HIGH.asm, phi) flashes with the flag, as in the
-; Enhanced version: the first entry green <-> off, the others white <->
-; red, changing every flag frame. Only the cells' colours change: the
+; The high score table (HIGH.asm, phi) flashes while the flag waves, as in
+; the Enhanced version: the first entry green <-> off, the others white <->
+; red, changing every 2nd flag frame (every flag frame was too fast). Only the cells' colours change: the
 ; first entry's green is pixel 2 (screen RAM, low nibble), the others'
 ; white is pixel 3 (colour RAM).
 FLASH_COL     = 1
@@ -300,10 +300,14 @@ attract_flag_step:
     pha
     tya
     pha
+    lda flag_frame
+    and #1
+    bne fl_noflash              ; every 2nd flag frame: 8 video frames
     lda flash_phase
     eor #1
     sta flash_phase
     jsr flash_apply
+fl_noflash:
     ldx flag_frame
     lda flag_lo,x
     sta ad_src
