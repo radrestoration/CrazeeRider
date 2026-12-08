@@ -1,10 +1,10 @@
 # Crazee Rider - C64 port
 
 A Commodore 64 port of Kevin Edwards' BBC Micro motorbike racing game
-Crazee Rider, made from its source code, with the attract sequence of the
-Enhanced version.
+Crazee Rider. Original game (c) Kevin Edwards 1986-2018. 
 
-Original game (c) Kevin Edwards 1986-2018. C64 port by Rad Restoration.
+Comomdore C64 version is a faithful port of the enhanced version with the 6 minute
+Martin Galway soundtrack in the demo. Port by Rad Restoration (contact@radrestoration.com)
 
 Version 1.0.0. See [CHANGELOG.md](CHANGELOG.md).
 
