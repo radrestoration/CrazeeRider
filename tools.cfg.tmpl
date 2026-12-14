@@ -16,9 +16,8 @@
 # beebasm (BBC build)
 #BEEBASM=beebasm
 
-# VICE: x64sc runs it (make run), c1541 builds the disk (make d64)
+# VICE: x64sc runs it (make run)
 #X64SC=x64sc
-#C1541=c1541
 
 # b-em (make run-bbc). BEM_DIR: run it from this directory (where its
 # roms/ are), e.g. BEM_DIR=~/bbc/b-em with BEM=./b-em
@@ -27,5 +26,6 @@
 
 #PYTHON=python3
 
-# the shared rad-tools folder (release rules, DFS disc writer, 6502 simulator ...): default ../../tools/rad-tools
+# the shared rad-tools folder (release rules, the disk image writer, 6502 simulator, compressor, pitch numbers ...):
+# default: a tools/rad-tools or rad-tools folder beside the ports
 #RAD_TOOLS=~/retro/tools/rad-tools

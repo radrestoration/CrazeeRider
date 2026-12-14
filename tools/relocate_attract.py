@@ -17,8 +17,9 @@ import os
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-sys.path.insert(0, os.path.join(ROOT, "disasm/tools"))
-from cpu6502 import CPU
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import radtools                     # rad-tools: common/sim6502.py, the 6502
+from sim6502 import CPU
 
 BANK = os.path.join(ROOT, "disasm/enhanced/raw/36_MCRsr6")
 OLD = 0x8000
@@ -81,7 +82,7 @@ class Engine:
         mem[base:base + len(image)] = image
         self.cpu = CPU(mem)
         self.sn = []
-        self.cpu.write_hook = (
+        self.cpu.write_hooks.append(
             lambda a, v: self.sn.append(v) if a == SN_PORT else None)
         # follow only bytes that could be the high byte of an old address
         first, last = OLD >> 8, (OLD + len(image) - 1) >> 8
@@ -103,7 +104,7 @@ class Engine:
             self.found.add(high_origin)
 
     def trace(self):
-        c, m, o = self.cpu, self.cpu.mem, self.origin
+        c, m, o = self.cpu, self.cpu.m, self.origin
         pc = c.pc
         entry = OPS.get(m[pc])
         if not entry:
@@ -156,7 +157,7 @@ class Engine:
                 self.trace()
             c.step()
             steps += 1
-            if steps > 100000 or c.halted:
+            if steps > 100000:                  # (a BRK stops the simulator with an error too)
                 raise RuntimeError("engine ran away")
 
     def play(self, ticks, sound=0xFF):
@@ -194,9 +195,9 @@ def main():
     def read(addr):
         if OLD <= addr < OLD + len(image) and not check.inside(addr):
             raise RuntimeError("moved engine read old address %04X" % addr)
-        return check.cpu.mem[addr]
+        return check.cpu.m[addr & 0xFFFF]
 
-    check.cpu.read = read
+    check.cpu.rd = read
     if check.play(TICKS) != expected:
         sys.exit("moved engine's output differs from the original's")
 

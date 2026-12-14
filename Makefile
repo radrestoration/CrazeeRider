@@ -11,6 +11,7 @@
 -include tools.cfg
 # a leading ~ - which the shell expands but make and cc65 don't
 tilde = $(patsubst ~%,$(HOME)%,$(1))
+# the shared rad-tools folder: tools.cfg, else a tools/rad-tools or rad-tools folder beside the ports
 RAD_TOOLS ?= $(firstword $(wildcard ../tools/rad-tools ../../tools/rad-tools ../../../tools/rad-tools ../rad-tools))
 override RAD_TOOLS := $(call tilde,$(RAD_TOOLS))
 # cc65 finds its asminc/ and lib/ (c64.lib) through CC65_HOME
@@ -26,7 +27,6 @@ LD65     ?= ld65
 C64LIB   ?= c64.lib
 BEEBASM  ?= beebasm
 X64SC    ?= x64sc
-C1541    ?= c1541
 X64FLAGS ?= -autostartprgmode 1 -VICIIfilter 0
 PYTHON   ?= python3
 ZIP      ?= zip
@@ -36,7 +36,6 @@ override CA65    := $(call tilde,$(CA65))
 override LD65    := $(call tilde,$(LD65))
 override BEEBASM := $(call tilde,$(BEEBASM))
 override X64SC   := $(call tilde,$(X64SC))
-override C1541   := $(call tilde,$(C1541))
 override BEM     := $(call tilde,$(BEM))
 override BEM_DIR := $(call tilde,$(BEM_DIR))
 
@@ -56,7 +55,7 @@ C64_D64    := $(C64)/CrazeeRider-c64.d64
 C64_DEPS := $(wildcard src-c64/*.asm src-c64/*.inc object/O.* object-c64/O.*) \
             disasm/enhanced/raw/36_MCRsr6
 
-.PHONY: all bbc c64 d64 run run-prg run-bbc run-c64 attract-native run-attract-native zip release publish clean help
+.PHONY: all bbc c64 d64 run run-prg run-bbc run-c64 attract-native run-attract-native zip release publish check-release clean help
 .DELETE_ON_ERROR:
 
 all: bbc c64 d64
@@ -93,13 +92,12 @@ $(1): $(2) $(3) $$(C64_DEPS) | $$(C64)
 endef
 
 # The attract tune engine, moved to where the game can run it (takes a while).
-$(ATTRACT_BIN): tools/relocate_attract.py disasm/tools/cpu6502.py \
-                disasm/enhanced/raw/36_MCRsr6 | $(C64)
+$(ATTRACT_BIN): tools/relocate_attract.py disasm/enhanced/raw/36_MCRsr6 | $(C64)
 	$(PYTHON) tools/relocate_attract.py $@
 
 # The attract picture and flag frames, from the Enhanced disc.
 $(ART_PIC) $(ART_FLAG) &: tools/gen_attract_art.py tools/bbc_gfx_to_c64.py \
-                tools/mos6502.py disasm/enhanced/raw/36_MCRsr5 | $(C64)
+                disasm/enhanced/raw/36_MCRsr5 | $(C64)
 	$(PYTHON) tools/gen_attract_art.py $(ART_PIC) $(ART_FLAG)
 
 # The dashboard panel: the 5 rows of it that fit.
@@ -117,8 +115,7 @@ $(BBC) $(C64):
 
 d64: $(C64_D64)
 $(C64_D64): $(INTRO_PRG) $(C64_PRG)
-	rm -f $@
-	$(C1541) -format "crazee rider,cr" d64 $@ -write $(INTRO_PRG) crazeerider -write $(C64_PRG) game >/dev/null
+	$(RAD_D64) $@ "crazee rider,cr" $(INTRO_PRG) crazeerider $(C64_PRG) game
 
 # the loading screen is autostarted; the game loads from the disk as device 8
 run: run-c64
@@ -153,6 +150,8 @@ ifndef RAD_PORT_MK
 release publish check-release:
 	@echo "$@: needs rad-tools (RAD_TOOLS=/path/to/rad-tools in tools.cfg, or a tools/rad-tools folder beside the ports)" >&2; exit 1
 endif
+# the disk image is written by rad-tools c64/d64.py (the bytes c1541 writes)
+RAD_D64 ?= $(error make d64 needs rad-tools with c64/d64.py (RAD_TOOLS=/path/to/rad-tools in tools.cfg))
 
 clean:
 	rm -rf build O.DOWN

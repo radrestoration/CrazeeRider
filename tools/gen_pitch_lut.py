@@ -25,23 +25,19 @@ split into separate lo/hi arrays so the engine can index with a single
 8-bit X/Y register and two LDA/STA pairs, no pointer math.
 """
 import os
-import math
-import os, sys
+import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import radtools                     # rad-tools: common/soundmap.py (the clocks, the BBC pitch and the SID register)
 import soundmap
 
-MIDDLE_C_HZ = 261.6256
-MIDDLE_C_PITCH = 53
-UNITS_PER_OCTAVE = 48  # 4 units/semitone * 12 semitones/octave
-
-SID_CLOCK_PAL = soundmap.CLOCK_PAL                 # (rad-tools common/soundmap.py)
+MIDDLE_C_HZ = 261.6256           # (soundmap's default is 261.626; this table was made with C4 to 4 places)
+SID_CLOCK_PAL = soundmap.CLOCK_PAL
 SID_CLOCK_NTSC = soundmap.CLOCK_NTSC
 
 
 def freq_register(pitch_index, sid_clock):
-    freq_hz = MIDDLE_C_HZ * (2 ** ((pitch_index - MIDDLE_C_PITCH) / UNITS_PER_OCTAVE))
-    reg = round(freq_hz * 16777216 / sid_clock)
-    return max(0, min(65535, reg)), freq_hz
+    freq_hz = soundmap.bbc_pitch_hz(pitch_index, MIDDLE_C_HZ)
+    return soundmap.sid_reg(freq_hz, sid_clock), freq_hz
 
 
 def emit_table(name, sid_clock):

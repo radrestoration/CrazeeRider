@@ -77,9 +77,11 @@ make clean    # remove build output
 
 The BBC build needs [beebasm](https://github.com/stardot/beebasm) (the
 snap build can only see files under your home directory). The C64 build
-needs cc65, and the disk image needs VICE's `c1541`. Tool locations (cc65,
-beebasm, VICE, b-em) go in `tools.cfg` (copy `tools.cfg.tmpl`; not checked
-in); anything unset is run by name from your PATH.
+needs cc65 and [rad-tools](https://github.com/radrestoration/rad-tools)
+(the disk image writer, the 6502 simulator and compressor the attract
+artwork is made with, the pitch numbers). Tool locations (cc65, beebasm,
+VICE, b-em, rad-tools) go in `tools.cfg` (copy `tools.cfg.tmpl`; not
+checked in); anything unset is run by name from your PATH.
 
 ## Run
 
@@ -121,7 +123,8 @@ make publish TAG=vX.Y.Z         # tag, push the tag, GitHub release (gh)
   test.
 - `src-c64/PITCHLUT.asm` - generated pitch tables. Don't hand-edit -
   re-run the generator instead.
-- `tools/beebasm2ca65.py` - the mechanical syntax converter.
+- `tools/beebasm2ca65.py` - the mechanical syntax converter (a stand-in
+  for rad-tools `common/beebasm2ca65.py`, shared with Galaforce 2).
 - `tools/gen_pitch_lut.py` - generates `PITCHLUT.asm` from the BBC
   `SOUND` pitch scale.
 - `Master-c64.mak.asm` - build entry point (mirrors the original

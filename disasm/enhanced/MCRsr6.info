@@ -117,7 +117,8 @@ GLOBAL {
 #     from a different channel's independently-laid-out stream, not a
 #     counterexample to the above.
 #
-# CONFIRMED BY EMULATION (disasm/tools/cpu6502.py + run_mcrsr6.py - a small
+# CONFIRMED BY EMULATION (disasm/tools/cpu6502.py, since replaced by rad-tools
+# common/sim6502.py, + run_mcrsr6.py - a small
 # from-scratch 6502 interpreter, run directly against these real file
 # bytes): the 4 channel stream START addresses, reloaded by
 # entry_init_voices from an 8-byte reset table at $829B/$829C (odd Y

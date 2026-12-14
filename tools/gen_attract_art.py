@@ -23,76 +23,28 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from bbc_gfx_to_c64 import convert_bytes
-from mos6502 import CPU
+import radtools                     # rad-tools: common/sim6502.py (the 6502) and pack/lzrun.py (the compressor, also used by pack_gfx.py)
+from sim6502 import CPU
+from lzrun import compress, expand
 
 BANK = os.path.join(HERE, "..", "disasm/enhanced/raw/36_MCRsr5")
 SCREEN = 0x5800
 FIRST_LINE = 25             # the picture is on lines 24-226 of 256
 FLAG_COL, FLAG_COLS, FLAG_ROWS, FLAG_FRAMES = 32, 6, 3, 4
-MAX_MATCH = 127 + 3 - 1     # $FF is kept for the end mark
 
 
 def draw(cpu, y):
-    cpu.PC, cpu.SP, cpu.X, cpu.Y = 0x8000, 0xF0, 5, y
+    cpu.pc, cpu.sp, cpu.x, cpu.y = 0x8000, 0xF0, 5, y
     cpu.push(0xFF)
     cpu.push(0xFE)
     for _ in range(5_000_000):
-        if cpu.PC == 0xFFFF:
+        if cpu.pc == 0xFFFF:
             return
-        if cpu.PC >= 0xC000:            # MOS calls (vsync, VDU): ignore
-            low, high = cpu.pop(), cpu.pop()
-            cpu.PC = (high << 8 | low) + 1
+        if cpu.pc >= 0xC000:            # MOS calls (vsync, VDU): ignore
+            cpu.rts()
             continue
         cpu.step()
     raise RuntimeError("bank 5 routine did not return")
-
-
-def compress(data):
-    out, literals, seen, i = bytearray(), bytearray(), {}, 0
-
-    def flush():
-        if literals:
-            out.append(len(literals) - 1)
-            out.extend(literals)
-            literals.clear()
-
-    while i < len(data):
-        best, offset = 0, 0
-        for j in reversed(seen.get(data[i:i + 3], [])[-256:]):
-            n = 0
-            while n < MAX_MATCH and i + n < len(data) and data[j + n] == data[i + n]:
-                n += 1
-            if n > best:
-                best, offset = n, i - j
-        if best >= 4:
-            flush()
-            out.extend((0x80 + best - 3, offset & 255, offset >> 8))
-        else:
-            best = 1
-            literals.append(data[i])
-            if len(literals) == 128:
-                flush()
-        for k in range(i, i + best):
-            seen.setdefault(data[k:k + 3], []).append(k)
-        i += best
-    flush()
-    out.extend((0xFF, 0, 0))
-    return bytes(out)
-
-
-def expand(packed):
-    out, i = bytearray(), 0
-    while packed[i] != 0xFF:
-        n = packed[i]
-        if n < 128:
-            out += packed[i + 1:i + 2 + n]
-            i += 2 + n
-        else:
-            offset = packed[i + 1] | packed[i + 2] << 8
-            for _ in range((n & 127) + 3):
-                out.append(out[-offset])
-            i += 3
-    return bytes(out)
 
 
 def main():
