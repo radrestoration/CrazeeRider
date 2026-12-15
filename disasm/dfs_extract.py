@@ -54,6 +54,6 @@ def main(ssd_path, outdir):
         print(f"{full_name:16s} dir={dirch} locked={locked} load={load_addr:#06x} exec={exec_addr:#06x} len={length:#06x} ({length}) start_sector={start_sec} -> {outpath}")
 
 if __name__ == '__main__':
-    ssd = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/retro/games/Disc999-CrazeeRiderEnhanced.SSD')
+    ssd = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('CRAZEERIDER_DISC') or sys.exit('usage: dfs_extract.py DISC.ssd  (or CRAZEERIDER_DISC=the Crazee Rider Enhanced disc image)')
     outdir = sys.argv[2] if len(sys.argv) > 2 else '/tmp/claude-1000/-home-peter/0b3847d8-80df-4dbd-beaf-8655af2e5110/scratchpad/extracted'
     main(ssd, outdir)

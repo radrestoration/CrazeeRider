@@ -26,13 +26,16 @@ split into separate lo/hi arrays so the engine can index with a single
 """
 import os
 import math
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import soundmap
 
 MIDDLE_C_HZ = 261.6256
 MIDDLE_C_PITCH = 53
 UNITS_PER_OCTAVE = 48  # 4 units/semitone * 12 semitones/octave
 
-SID_CLOCK_PAL = 985248
-SID_CLOCK_NTSC = 1022727
+SID_CLOCK_PAL = soundmap.CLOCK_PAL                 # (rad-tools common/soundmap.py)
+SID_CLOCK_NTSC = soundmap.CLOCK_NTSC
 
 
 def freq_register(pitch_index, sid_clock):
